@@ -10,6 +10,7 @@ import {
   type Ref,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { Logo } from './Logo';
 
 const PATHS = {
   more: 'M10 4.5v.1M10 10v.1M10 15.5v.1',
@@ -39,8 +40,8 @@ export function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
 }
 
 /**
- * The block of colour that opens a screen. `card` is what to do next and
- * overlaps it.
+ * The block of colour that opens a screen. Without a title it shows the logo.
+ * `card` is what to do next and overlaps it.
  */
 export function Stage({
   title,
@@ -51,7 +52,7 @@ export function Stage({
   children,
   card,
 }: {
-  title: string;
+  title?: string;
   titleId?: string;
   left?: ReactNode;
   right?: ReactNode;
@@ -76,7 +77,7 @@ function Bar({
   left,
   right,
 }: {
-  title: string;
+  title?: string;
   titleId?: string;
   left?: ReactNode;
   right?: ReactNode;
@@ -85,19 +86,19 @@ function Bar({
     <div className="bar">
       <div>{left}</div>
       <div className="bar-title" title={title} data-testid={titleId}>
-        {title}
+        {title ?? <Logo />}
       </div>
       <div>{right}</div>
     </div>
   );
 }
 
-/** Heading of Recipes and History. */
-export function PlaceBar({ title, right }: { title: string; right?: ReactNode }) {
+/** Top of a screen without a block of colour. Without a title it shows the logo. */
+export function PlaceBar({ title, right }: { title?: string; right?: ReactNode }) {
   return (
     <div className="bar plain-bar">
       <div />
-      <h1 className="bar-title">{title}</h1>
+      {title ? <h1 className="bar-title">{title}</h1> : <Logo />}
       <div>{right}</div>
     </div>
   );

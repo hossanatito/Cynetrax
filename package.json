@@ -14,6 +14,7 @@
     "fixtures": "node tests/fixtures/server.mjs",
     "postinstall": "wxt prepare",
     "test:e2e": "npm run build && vitest run -c vitest.e2e.config.ts",
+    "icons": "node brand/make-icons.mjs",
     "ui": "vite --config src/ui/dev/vite.config.ts",
     "test:live": "npm run build && vitest run -c vitest.live.config.ts"
   },

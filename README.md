@@ -1,3 +1,5 @@
+<img src="brand/icon.svg" alt="" width="72">
+
 # Cynetrax
 
 A Chrome and Firefox extension that turns one or two selected items on a web page into a clean CSV or Excel file, across as many pages as you allow. Everything runs in the browser: no accounts, no servers, no monthly cost.

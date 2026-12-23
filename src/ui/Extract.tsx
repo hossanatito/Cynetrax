@@ -201,7 +201,6 @@ export function Extract({
       <div className="view">
         <div className="scroll">
           <Stage
-            title="Cynetrax"
             card={
               <>
                 <p>Go back to the tab with {place.hostname} to carry on, or start again in this one.</p>
@@ -334,7 +333,6 @@ function Access({
     <div className="view">
       <div className="scroll">
         <Stage
-          title="Cynetrax"
           card={
             <>
               <p>What Cynetrax reads on this site stays on this device. You can remove access at any time.</p>
@@ -370,7 +368,7 @@ function Closed({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="view">
       <div className="scroll">
-        <PlaceBar title="Cynetrax" />
+        <PlaceBar />
         <div className="body">
           <div className="card closed">
             <h1>{title}</h1>

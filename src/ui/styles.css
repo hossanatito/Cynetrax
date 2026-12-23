@@ -353,6 +353,19 @@ button:disabled {
   gap: 8px;
 }
 
+/* On green the ear is black. Elsewhere it is green. */
+.logo {
+  display: block;
+  height: 24px;
+  margin-inline: auto;
+}
+.logo-ear {
+  fill: var(--go-ink);
+}
+.stage .logo-ear {
+  fill: #000;
+}
+
 /* Heading of the places without a block of colour. */
 .plain-bar {
   padding: 14px var(--side) 0;

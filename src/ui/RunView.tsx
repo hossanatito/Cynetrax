@@ -69,7 +69,7 @@ export function RunView({
     return (
       <div className="view">
         <div className="scroll">
-          <Stage title="Cynetrax">
+          <Stage>
             <h1>Starting the run</h1>
             <p>Opening the page</p>
           </Stage>
@@ -140,9 +140,7 @@ export function RunView({
           )}
           {!active && duplicates > 0 && (
             <label className="switch">
-              <span>
-                Include {count(duplicates, 'duplicate row')}
-              </span>
+              <span>Include {count(duplicates, 'duplicate row')}</span>
               <input
                 type="checkbox"
                 role="switch"

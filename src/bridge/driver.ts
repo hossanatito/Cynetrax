@@ -3,7 +3,7 @@ import { browser } from 'wxt/browser';
 import { DriverError, type AdvanceOutcome, type PageDriver } from '@/shared/contracts';
 import { DEFAULT_WAIT_MS, type ExtractionPattern, type NextSpec } from '@/shared/types';
 import type { CommandName, PageCommands, PageInfo } from './protocol';
-import { PageGone, explainUnreachable, inject, send, sleep } from './tab';
+import { PageGone, explainUnreachable, hasAccess, inject, send, sleep } from './tab';
 
 /** Longest wait for a server that has not answered at all. */
 const LOAD_MS = 60_000;
@@ -48,6 +48,8 @@ export function createDriver(tabId: number, waitMs = DEFAULT_WAIT_MS): PageDrive
         if (tab.status === 'complete' && ++settledFailures >= 5) break;
       }
       await sleep(POLL_MS);
+      // A frame from another site stays invisible until it has its own access.
+      if (pattern.frameUrl && !cause && !(await hasAccess(pattern.frameUrl))) throw new DriverError('needs-access');
     }
     return explainUnreachable(tabId, host, cause);
   }

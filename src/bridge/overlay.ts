@@ -6,8 +6,8 @@
 export type OutlineKind = 'item' | 'value' | 'next' | 'hover';
 
 const STYLES: Record<OutlineKind, string> = {
-  item: 'border:1px dashed #0e7490;border-radius:4px;',
-  value: 'border:2px solid #0e7490;background:rgba(14,116,144,.14);border-radius:3px;',
+  item: 'border:1px dashed #0c5a3f;border-radius:4px;',
+  value: 'border:2px solid #0c5a3f;background:rgba(12,90,63,.14);border-radius:3px;',
   next: 'border:3px solid #c2410c;background:rgba(194,65,12,.14);border-radius:4px;',
   hover: 'border:2px solid #111827;box-shadow:0 0 0 2px #fff;border-radius:3px;',
 };

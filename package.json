@@ -12,7 +12,9 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "fixtures": "node tests/fixtures/server.mjs",
-    "postinstall": "wxt prepare"
+    "postinstall": "wxt prepare",
+    "test:e2e": "npm run build && vitest run -c vitest.e2e.config.ts",
+    "ui": "vite --config src/ui/dev/vite.config.ts"
   },
   "dependencies": {
     "exceljs": "^4.4.0",

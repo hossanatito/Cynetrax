@@ -73,6 +73,18 @@ Each lane exports exactly this from its `index.ts`.
 **F `@/bridge`**
 - `createBridge(): Promise<Bridge>`
 
+## Risks settled
+
+- **Site access from the Firefox sidebar** works, checked with the real toolbar button and prompt in Firefox 140 and 162.
+- **Excel files inside the extension** work without `eval` in both browsers.
+
+## Still open
+
+- Checks on the live public sites. The local copies were written from memory.
+- Pasting into Google Sheets and desktop Excel by hand.
+- Lists whose items have no element around them (`/edge/flat`) give one part of each item only.
+- Content inside shadow DOM is not read.
+
 ## Decisions the PRD leaves open
 
 - A row limit counts unique rows, so a 40-row limit exports exactly 40.

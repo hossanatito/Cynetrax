@@ -38,7 +38,7 @@ body,
 body {
   background: var(--paper);
   color: var(--ink);
-  min-width: 300px;
+  min-width: 230px;
 }
 [hidden] {
   display: none !important;

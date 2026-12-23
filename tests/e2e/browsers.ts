@@ -149,14 +149,19 @@ async function launchFirefox(): Promise<TestBrowser> {
     .setPreference('browser.download.useDownloadDir', true);
   if (process.env.FIREFOX_BIN) options.setBinary(process.env.FIREFOX_BIN);
   // Newer versions only open extension pages for a driver with system access.
-  const service = new firefox.ServiceBuilder(process.env.GECKODRIVER_BIN).addArguments('--allow-system-access');
-  const driver: WebDriver = await new Builder()
-    .forBrowser('firefox')
-    .setFirefoxOptions(options)
-    .setFirefoxService(service)
-    .build();
+  const gecko = new firefox.ServiceBuilder(process.env.GECKODRIVER_BIN).addArguments('--allow-system-access').build();
+  const address = await gecko.start();
+  const driver: WebDriver = await new Builder().usingServer(address).forBrowser('firefox').setFirefoxOptions(options).build();
   await driver.manage().setTimeouts({ script: 120_000 });
-  await (driver as WebDriver & { installAddon(p: string, temp: boolean): Promise<string> }).installAddon(ext, true);
+  // Installed as a folder: Selenium's own call zips it first, and Firefox 140
+  // cannot read page scripts out of a zipped add-on inside some containers.
+  const session = (await driver.getSession()).getId();
+  const installed = await fetch(`${address.replace(/\/$/, '')}/session/${session}/moz/addon/install`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ path: ext, temporary: true }),
+  });
+  if (!installed.ok) throw new Error(`Could not install the extension: ${await installed.text()}`);
   // Two windows, so neither the page nor the panel is a throttled background tab.
   let target = await driver.getWindowHandle();
   await driver.switchTo().newWindow('window');
@@ -249,6 +254,7 @@ async function launchFirefox(): Promise<TestBrowser> {
     },
     async quit() {
       await driver.quit();
+      await gecko.kill();
       for (const d of [ext, downloads]) rmSync(d, { recursive: true, force: true });
     },
   };

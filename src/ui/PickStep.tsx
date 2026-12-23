@@ -3,7 +3,7 @@ import { buildTable } from '@/core/output';
 import type { PickErrorCode, PickFieldState, PickMode, PickState } from '@/shared/contracts';
 import type { ColumnView, FieldKind } from '@/shared/types';
 import { count } from './format';
-import { Button, Icon, Marked, NameInput, Notice } from './parts';
+import { Button, Icon, NameInput, Notice, Stage, Total } from './parts';
 import { Sheet } from './Sheet';
 
 const ERRORS: Record<PickErrorCode, string> = {
@@ -23,11 +23,11 @@ const COMPANIONS: Record<FieldKind, string> = {
 const MODES: { id: PickMode; label: string; help: string }[] = [
   {
     id: 'pick',
-    label: 'Pick',
-    help: 'Click another part of an item to add a column. If items are missing, click one of them.',
+    label: 'Pick more',
+    help: 'Click another part of an item to add a column.',
   },
-  { id: 'remove', label: 'Remove a wrong match', help: 'Click an outlined item you do not want. Others like it go too.' },
-  { id: 'add', label: 'Add a missed one', help: 'Click an item that should be outlined but is not.' },
+  { id: 'remove', label: 'Remove wrong', help: 'Click an outlined item you do not want. Others like it go too.' },
+  { id: 'add', label: 'Add missed', help: 'Click an item that should be outlined but is not.' },
 ];
 
 export function PickStep({
@@ -35,7 +35,9 @@ export function PickStep({
   picking,
   mode,
   note,
-  before,
+  site,
+  menu,
+  extra,
   onStart,
   onCancel,
   onDone,
@@ -49,7 +51,11 @@ export function PickStep({
   picking: boolean;
   mode: PickMode;
   note: string;
-  before: ReactNode;
+  site: string;
+  /** Button at the top right. */
+  menu: ReactNode;
+  /** What else this site offers, below the main action. */
+  extra: ReactNode;
   onStart: (m: PickMode) => void;
   onCancel: () => void;
   onDone: () => void;
@@ -70,31 +76,36 @@ export function PickStep({
     return (
       <div className="view">
         <div className="scroll">
-          {before}
-          {picking ? (
-            <section aria-live="polite">
-              <h1>Click an item on the page</h1>
-              <p>Move over the page to see what would be picked. Links will not open while you pick.</p>
-            </section>
-          ) : (
-            <section>
-              <h1>Pick what you want to collect</h1>
-              <p>Click one item on the page, such as a title or a price. Cynetrax finds the others like it.</p>
-            </section>
-          )}
-          {warning}
-          <div className="actions">
-            {picking ? (
-              <Button onClick={onCancel} data-testid="cancel-picking">
-                Stop picking
-              </Button>
-            ) : (
-              <Button look="primary" onClick={() => onStart('pick')} data-testid="start-picking">
-                Start picking
-              </Button>
-            )}
+          <Stage
+            title={site}
+            titleId="site-name"
+            right={menu}
+            card={
+              <>
+                <p>
+                  {picking
+                    ? 'Move over the page to see what would be picked. Links will not open while you pick.'
+                    : 'Click one item on the page, such as a title or a price. Cynetrax finds the others like it.'}
+                </p>
+                {picking ? (
+                  <Button onClick={onCancel} data-testid="cancel-picking">
+                    Stop picking
+                  </Button>
+                ) : (
+                  <Button look="primary" onClick={() => onStart('pick')} data-testid="start-picking">
+                    Start picking
+                  </Button>
+                )}
+              </>
+            }
+          >
+            <Demo />
+            <h1 aria-live="polite">{picking ? 'Click an item on the page' : 'Pick what you want to collect'}</h1>
+          </Stage>
+          <div className="body">
+            {warning}
+            {extra}
           </div>
-          <p className="hint">Highlighting text with the mouse works as well.</p>
         </div>
       </div>
     );
@@ -104,53 +115,74 @@ export function PickStep({
   return (
     <div className="view">
       <div className="scroll">
-        {before}
-        <section>
-          <Marked swipe={pick.itemCount} n={pick.itemCount} testid="item-count">
-            {count(pick.itemCount, 'item')} matched
-          </Marked>
-          <div className="modes" role="group" aria-label="What a click on the page does">
-            {MODES.map((m) => (
-              <button
-                key={m.id}
-                type="button"
-                aria-pressed={picking && mode === m.id}
-                data-testid={`mode-${m.id}`}
-                onClick={() => onStart(m.id)}
-              >
-                {m.label}
-              </button>
-            ))}
-          </div>
-          <p className="hint">
-            {picking ? current.help : 'Picking is off, so the page works as usual. Choose one of these to go on.'}
-          </p>
-        </section>
-        {warning}
-        <section>
-          <h2>Columns</h2>
-          <ul className="fields" data-testid="columns">
-            {pick.fields.map((f) => (
-              <Field
-                key={f.id}
-                field={f}
-                items={pick.itemCount}
-                onlyOne={pick.fields.length === 1}
-                onRename={onRename}
-                onRemove={onRemove}
-                onCompanion={onCompanion}
-              />
-            ))}
-          </ul>
-        </section>
-        <Sample pick={pick} />
+        <Stage
+          title={site}
+          titleId="site-name"
+          left={
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label="Undo"
+              title="Undo"
+              disabled={!pick.canUndo}
+              data-testid="undo"
+              onClick={onUndo}
+            >
+              <Icon name="undo" />
+            </button>
+          }
+          right={menu}
+          card={
+            <>
+              <div className="modes" role="group" aria-label="What a click on the page does">
+                {MODES.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    aria-pressed={picking && mode === m.id}
+                    data-testid={`mode-${m.id}`}
+                    onClick={() => onStart(m.id)}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+              <p className="hint">
+                {picking ? current.help : 'Picking is off, so the page works as usual. Choose one of these to go on.'}
+              </p>
+            </>
+          }
+        >
+          <Total
+            n={pick.itemCount}
+            unit={pick.itemCount === 1 ? 'item matched' : 'items matched'}
+            testid="item-count"
+          />
+        </Stage>
+        <div className="body">
+          {warning}
+          {extra}
+          <section>
+            <h2>Columns</h2>
+            <ul className="card rows fields" data-testid="columns">
+              {pick.fields.map((f) => (
+                <Field
+                  key={f.id}
+                  field={f}
+                  items={pick.itemCount}
+                  onlyOne={pick.fields.length === 1}
+                  onRename={onRename}
+                  onRemove={onRemove}
+                  onCompanion={onCompanion}
+                />
+              ))}
+            </ul>
+          </section>
+          <Sample pick={pick} />
+        </div>
       </div>
       <div className="foot">
-        <Button look="quiet" onClick={onUndo} disabled={!pick.canUndo} data-testid="undo">
-          <Icon name="undo" />
-          Undo
-        </Button>
-        <Button look="quiet" onClick={onReset} data-testid="reset">
+        <Button onClick={onReset} data-testid="reset">
           Start over
         </Button>
         <Button look="primary" onClick={onDone} disabled={!pick.fields.length} data-testid="done-picking">
@@ -158,6 +190,24 @@ export function PickStep({
         </Button>
       </div>
     </div>
+  );
+}
+
+/** Three items on a page: the pointer picks one title and the others are found. */
+function Demo() {
+  return (
+    <svg className="demo" viewBox="0 0 188 92" aria-hidden="true">
+      {[0, 1, 2].map((i) => (
+        <g key={i} transform={`translate(0 ${i * 32})`}>
+          <rect className="demo-soft" x="4" y="2" width="24" height="24" rx="5" />
+          <rect className="demo-soft" x="38" y="5" width={[96, 74, 110][i]} height="7" rx="2" />
+          <rect className="demo-soft" x="38" y="20" width="42" height="5" rx="2" />
+          <rect className={`demo-hit demo-${i + 1}`} x="38" y="5" width={[96, 74, 110][i]} height="7" rx="2" />
+          <rect className={`demo-ring demo-${i + 1}`} x="34" y="1" width={[104, 82, 118][i]} height="15" rx="4" />
+        </g>
+      ))}
+      <path className="demo-cursor" d="m118 8 19 8-8 3.4-3.6 8.2L118 8Z" />
+    </svg>
   );
 }
 
@@ -203,15 +253,16 @@ function Field({
         {field.sample || 'Blank in the first item'}
       </p>
       {field.companions.length > 0 && (
-        <div className="companions">
+        <div className="chips">
           {field.companions.map((kind) => (
             <button
               key={kind}
               type="button"
+              className="chip"
               data-testid={`companion-${field.id}-${kind}`}
               onClick={() => onCompanion(field.id, kind)}
             >
-              <Icon name="plus" />
+              <Icon name="plus" size={16} />
               {COMPANIONS[kind]}
             </button>
           ))}

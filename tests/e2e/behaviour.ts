@@ -34,6 +34,17 @@ export function behaviourTests(name: BrowserName): void {
       await flow.start('best', limits);
     }
 
+    it('shows the panel in the font that comes with the extension', async () => {
+      await flow.open('/books/');
+      const look = () =>
+        b.panel.eval<{ font: string; size: string; loaded: boolean }>(`
+          const { fontFamily, fontSize } = getComputedStyle(document.querySelector('p'));
+          return { font: fontFamily.split(',')[0].replace(/["']/g, ''), size: fontSize,
+            loaded: [...document.fonts].some((f) => /Figtree/.test(f.family) && f.status === 'loaded') };`);
+      await until('the font', async () => (await look()).loaded);
+      expect(await look()).toEqual({ font: 'Figtree Variable', size: '14px', loaded: true });
+    });
+
     it('R1: picking a linked title stays on the page', async () => {
       await flow.open('/books/');
       const before = await b.page.url();

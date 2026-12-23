@@ -1,23 +1,16 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import type {
-  ActiveSite,
-  Bridge,
-  FrameNotice,
-  PickMode,
-  PickState,
-} from '@/shared/contracts';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import type { ActiveSite, Bridge, FrameNotice, PickMode, PickState } from '@/shared/contracts';
 import type { NextCandidate, Recipe, RunRecord } from '@/shared/types';
 import type { Store } from './App';
 import { count, limitsText, nextName, when } from './format';
 import { EMPTY_LIMITS, readLimits, type LimitDraft } from './limits';
 import { NextStep } from './NextStep';
-import { Button, MenuButton, Notice } from './parts';
+import { Button, MenuButton, Notice, PlaceBar, Stage } from './parts';
 import { PickStep } from './PickStep';
 import { RunView } from './RunView';
 import { asPaused, runsHeldAnywhere, useSession, type RunSession } from './session';
 
 const UNREACHABLE = 'Cynetrax could not reach the page. Reload it and try again.';
-const STEPS = ['Items', 'Next page', 'Run', 'Export'];
 
 /** Where the picks were made. They are only good there. */
 interface PickPlace {
@@ -127,7 +120,8 @@ export function Extract({
     if (!state) return setPicking(false);
     setPicking(true);
     if (m !== 'next') setPick(state);
-    if (here?.url) setPlace((p) => (m === 'next' && p ? p : { tabId: here.tabId, hostname: here.hostname, url: here.url! }));
+    if (here?.url)
+      setPlace((p) => (m === 'next' && p ? p : { tabId: here.tabId, hostname: here.hostname, url: here.url! }));
   };
 
   const change = async (work: Promise<PickState>) => {
@@ -181,24 +175,21 @@ export function Extract({
   if (view.run || view.active) {
     const lost = view.run?.status === 'paused' && !view.active && view.run.rowCount === 0;
     return (
-      <>
-        <Steps at={view.active || view.run?.status !== 'done' ? 2 : 3} />
-        <RunView
-          store={store}
-          session={session}
-          view={view}
-          onResume={onResume}
-          bridge={bridge}
-          onRecipesChanged={onRecipesChanged}
-          onStartOver={startOver}
-          onPickAgain={async () => {
-            // A run that never saved a row is of no use in History.
-            if (lost && view.run) await store.deleteRun(view.run.id).catch(() => {});
-            await startOver();
-            await startPicking('pick');
-          }}
-        />
-      </>
+      <RunView
+        store={store}
+        session={session}
+        view={view}
+        onResume={onResume}
+        bridge={bridge}
+        onRecipesChanged={onRecipesChanged}
+        onStartOver={startOver}
+        onPickAgain={async () => {
+          // A run that never saved a row is of no use in History.
+          if (lost && view.run) await store.deleteRun(view.run.id).catch(() => {});
+          await startOver();
+          await startPicking('pick');
+        }}
+      />
     );
   }
 
@@ -207,44 +198,47 @@ export function Extract({
   const elsewhere = !!place && !!pick?.itemCount && site.tabId !== place.tabId;
   if (elsewhere) {
     return (
-      <>
-        <Steps at={step === 'pick' ? 0 : 1} />
-        <div className="view">
-          <div className="scroll">
+      <div className="view">
+        <div className="scroll">
+          <Stage
+            title="Cynetrax"
+            card={
+              <>
+                <p>Go back to the tab with {place.hostname} to carry on, or start again in this one.</p>
+                <Button onClick={startOver} data-testid="start-here">
+                  Start again here
+                </Button>
+              </>
+            }
+          >
             <h1>Your picks are in another tab</h1>
-            <p>Go back to the tab with {place.hostname} to carry on, or start again in this one.</p>
-            <div className="actions">
-              <Button onClick={startOver} data-testid="start-here">
-                Start again here
-              </Button>
-            </div>
-          </div>
+          </Stage>
         </div>
-      </>
+      </div>
     );
   }
 
   if (!site.hasAccess) return <Access bridge={bridge} site={site} onError={setNote} note={note} />;
 
+  const top = { site: site.hostname ?? 'Cynetrax', menu: <SiteMenu bridge={bridge} site={site} /> };
   return (
     <>
-      <SiteBar bridge={bridge} site={site} />
-      <Steps at={step === 'pick' ? 0 : 1} onBack={step === 'next' ? () => setStep('pick') : undefined} />
       {step === 'pick' ? (
         <PickStep
+          {...top}
           pick={pick}
           picking={picking}
           mode={mode}
           note={note}
-          before={
+          extra={
             <>
-              <FrameNotices bridge={bridge} site={site} />
               {!picking && !pick?.itemCount && (
                 <>
                   <Unfinished store={store} site={site} onResume={onResume} onOpen={(r) => session.open(r.id)} />
                   <SiteRecipes site={site} recipes={recipes} onRun={onRunRecipe} />
                 </>
               )}
+              <FrameNotices bridge={bridge} site={site} />
             </>
           }
           onStart={startPicking}
@@ -261,6 +255,7 @@ export function Extract({
         />
       ) : (
         <NextStep
+          {...top}
           candidates={candidates}
           chosen={chosen}
           picking={picking}
@@ -292,42 +287,19 @@ function sameControl(a: NextCandidate, b: NextCandidate): boolean {
   return a.spec.type === b.spec.type && a.spec.locators[0] === b.spec.locators[0];
 }
 
-function Steps({ at, onBack }: { at: number; onBack?: () => void }) {
+function SiteMenu({ bridge, site }: { bridge: Bridge; site: ActiveSite }) {
   return (
-    <ol className="steps" aria-label="Progress">
-      {STEPS.map((s, i) => (
-        <li key={s} className={i < at ? 'done' : ''} aria-current={i === at ? 'step' : undefined}>
-          {onBack && i === at - 1 ? (
-            <button type="button" onClick={onBack} title={`Back to ${s.toLowerCase()}`}>
-              {s}
-            </button>
-          ) : (
-            <span>{s}</span>
-          )}
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-function SiteBar({ bridge, site }: { bridge: Bridge; site: ActiveSite }) {
-  return (
-    <div className="site-bar">
-      <span className="site-name" title={site.url} data-testid="site-name">
-        {site.hostname}
-      </span>
-      <MenuButton
-        label={`Access to ${site.hostname}`}
-        testid="site-menu"
-        items={[
-          {
-            label: 'Remove access to this site',
-            testid: 'remove-access',
-            onSelect: () => void bridge.removeAccess(site.originPattern!).catch(() => {}),
-          },
-        ]}
-      />
-    </div>
+    <MenuButton
+      label={`Access to ${site.hostname}`}
+      testid="site-menu"
+      items={[
+        {
+          label: 'Remove access to this site',
+          testid: 'remove-access',
+          onSelect: () => void bridge.removeAccess(site.originPattern!).catch(() => {}),
+        },
+      ]}
+    />
   );
 }
 
@@ -344,52 +316,66 @@ function Access({
 }) {
   if (site.unsupported) {
     return (
-      <div className="view">
-        <div className="scroll intro">
-          <h1>Cynetrax cannot work on this page</h1>
-          <p data-testid="unsupported">
-            Browser pages, extension stores and PDF files are closed to extensions. Open a normal web page to start.
-          </p>
-        </div>
-      </div>
+      <Closed title="Cynetrax cannot work on this page">
+        <p data-testid="unsupported">
+          Browser pages, extension stores and PDF files are closed to extensions. Open a normal web page to start.
+        </p>
+      </Closed>
     );
   }
   if (!site.url || !site.originPattern) {
     return (
-      <div className="view">
-        <div className="scroll intro">
-          <h1>Choose a page</h1>
-          <p data-testid="no-page">Click the Cynetrax toolbar button on the page you want.</p>
-        </div>
-      </div>
+      <Closed title="Choose a page">
+        <p data-testid="no-page">Click the Cynetrax toolbar button on the page you want.</p>
+      </Closed>
     );
   }
   return (
     <div className="view">
-      <div className="scroll intro">
-        <h1>Collect data from {site.hostname}</h1>
-        <p>
-          Cynetrax needs your permission to read this site. What it reads stays on this device, and you can remove
-          access at any time.
-        </p>
-        {note && (
-          <Notice tone="warn">
-            <p>{note}</p>
-          </Notice>
-        )}
-        <div className="actions">
-          <Button
-            look="primary"
-            data-testid="grant-access"
-            onClick={() => {
-              bridge.requestAccess(site.originPattern!).then(
-                (ok) => onError(ok ? '' : 'Access was not given. Press the button again and choose Allow.'),
-                () => onError('The browser could not ask for access. Try again.'),
-              );
-            }}
-          >
-            Allow access to this site
-          </Button>
+      <div className="scroll">
+        <Stage
+          title="Cynetrax"
+          card={
+            <>
+              <p>What Cynetrax reads on this site stays on this device. You can remove access at any time.</p>
+              {note && (
+                <p className="error" role="alert">
+                  {note}
+                </p>
+              )}
+              <Button
+                look="primary"
+                data-testid="grant-access"
+                onClick={() => {
+                  bridge.requestAccess(site.originPattern!).then(
+                    (ok) => onError(ok ? '' : 'Access was not given. Press the button again and choose Allow.'),
+                    () => onError('The browser could not ask for access. Try again.'),
+                  );
+                }}
+              >
+                Allow access to this site
+              </Button>
+            </>
+          }
+        >
+          <h1>Collect data from {site.hostname}</h1>
+        </Stage>
+      </div>
+    </div>
+  );
+}
+
+/** Nothing can be done here, so no colour and no button. */
+function Closed({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="view">
+      <div className="scroll">
+        <PlaceBar title="Cynetrax" />
+        <div className="body">
+          <div className="card closed">
+            <h1>{title}</h1>
+            {children}
+          </div>
         </div>
       </div>
     </div>
@@ -435,21 +421,13 @@ function FrameNotices({ bridge, site }: { bridge: Bridge; site: ActiveSite }) {
   );
 }
 
-function SiteRecipes({
-  site,
-  recipes,
-  onRun,
-}: {
-  site: ActiveSite;
-  recipes: Recipe[];
-  onRun: (r: Recipe) => void;
-}) {
+function SiteRecipes({ site, recipes, onRun }: { site: ActiveSite; recipes: Recipe[]; onRun: (r: Recipe) => void }) {
   const here = recipes.filter((r) => r.site === site.hostname);
   if (!here.length) return null;
   return (
     <section data-testid="site-recipes">
       <h2>Saved for this site</h2>
-      <ul className="list">
+      <ul className="card rows list">
         {here.map((r) => (
           <li key={r.id}>
             <div className="list-main">
@@ -500,15 +478,11 @@ function Unfinished({
           <Button data-testid="resume-unfinished" onClick={() => onResume(run)}>
             Resume
           </Button>
-          <Button look="quiet" onClick={() => onOpen(run)}>
-            See rows
-          </Button>
+          <Button onClick={() => onOpen(run)}>See rows</Button>
         </>
       }
     >
-      <p>
-        A run on this site stopped partway, with {count(run.uniqueRowCount, 'row')} saved.
-      </p>
+      <p>A run on this site stopped partway, with {count(run.uniqueRowCount, 'row')} saved.</p>
       <small>{when(run.updatedAt)}</small>
     </Notice>
   );

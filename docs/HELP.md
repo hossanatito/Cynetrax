@@ -2,8 +2,8 @@
 
 1. **Open the page with the list** and click the Cynetrax toolbar button. The first time on each site, press **Allow access to this site**.
 2. **Pick.** Press **Start picking** and click one item, such as a title. Similar items are outlined and counted. Click other parts of the same item, such as the price, to add columns. Highlighting text works too.
-   - Too many matches: choose **Remove a wrong match** and click it.
-   - Too few: choose **Add a missed one** and click it.
+   - Too many matches: choose **Remove wrong** and click it.
+   - Too few: choose **Add missed** and click it.
    - For web addresses, press **Add link address** or **Add image address** under the column.
 3. **Check the next page.** The best guess is outlined on the page. Choose another, or pick it yourself. Set limits if you want them. The first limit reached ends the run.
 4. **Let it run.** Keep the panel and the tab open. Closing either one pauses the run, and every row is kept.

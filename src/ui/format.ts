@@ -4,19 +4,25 @@ export function count(n: number, one: string, many = `${one}s`): string {
   return `${n.toLocaleString()} ${n === 1 ? one : many}`;
 }
 
-export function when(ms: number, now = Date.now()): string {
-  const d = new Date(ms);
-  const time = d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+export function timeOf(ms: number): string {
+  return new Date(ms).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+}
+
+export function dayOf(ms: number, now = Date.now()): string {
   const days = Math.round((startOfDay(now) - startOfDay(ms)) / 86_400_000);
-  if (days === 0) return `Today, ${time}`;
-  if (days === 1) return `Yesterday, ${time}`;
+  if (days === 0) return 'Today';
+  if (days === 1) return 'Yesterday';
+  const d = new Date(ms);
   const sameYear = d.getFullYear() === new Date(now).getFullYear();
-  const day = d.toLocaleDateString(undefined, {
+  return d.toLocaleDateString(undefined, {
     day: 'numeric',
     month: 'short',
     ...(sameYear ? {} : { year: 'numeric' }),
   });
-  return `${day}, ${time}`;
+}
+
+export function when(ms: number, now = Date.now()): string {
+  return `${dayOf(ms, now)}, ${timeOf(ms)}`;
 }
 
 function startOfDay(ms: number): number {

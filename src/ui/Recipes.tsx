@@ -5,7 +5,7 @@ import type { Recipe } from '@/shared/types';
 import type { Store } from './App';
 import { download } from './files';
 import { count, limitsText, nextName, sameAddress, when } from './format';
-import { Button, ConfirmDelete, MenuButton, NameInput, Notice } from './parts';
+import { Button, ConfirmDelete, Icon, MenuButton, NameInput, Notice, PlaceBar } from './parts';
 
 export function Recipes({
   store,
@@ -59,120 +59,134 @@ export function Recipes({
   return (
     <div className="view">
       <div className="scroll">
-        <div className="place-head">
-          <h1>Recipes</h1>
-          <Button onClick={() => file.current?.click()} data-testid="import-recipe">
-            Import a file
-          </Button>
-          <input
-            ref={file}
-            type="file"
-            accept=".json,application/json"
-            hidden
-            data-testid="recipe-file"
-            onChange={(e) => {
-              const f = e.currentTarget.files?.[0];
-              // Cleared so that choosing the same file again works.
-              e.currentTarget.value = '';
-              if (f) void importFile(f);
-            }}
-          />
-        </div>
-        {error && (
-          <Notice tone="warn" testid="import-error">
-            <p>{error}</p>
-          </Notice>
-        )}
-        <p role="status" className="said" data-testid="recipes-status">
-          {said}
-        </p>
-        {busy && <p className="hint">A run is going on. Recipes can run once it has ended or paused.</p>}
-        {!groups.length && (
-          <p data-testid="no-recipes">
-            Nothing saved yet. After a run, save it as a recipe to collect the same data again in one click.
+        <PlaceBar
+          title="Recipes"
+          right={
+            <button
+              type="button"
+              className="bar-btn"
+              title="Import a recipe file"
+              data-testid="import-recipe"
+              onClick={() => file.current?.click()}
+            >
+              <Icon name="import" size={18} />
+              Import
+            </button>
+          }
+        />
+        <input
+          ref={file}
+          type="file"
+          accept=".json,application/json"
+          hidden
+          data-testid="recipe-file"
+          onChange={(e) => {
+            const f = e.currentTarget.files?.[0];
+            // Cleared so that choosing the same file again works.
+            e.currentTarget.value = '';
+            if (f) void importFile(f);
+          }}
+        />
+        <div className="body">
+          {error && (
+            <Notice tone="warn" testid="import-error">
+              <p>{error}</p>
+            </Notice>
+          )}
+          <p role="status" className="said" data-testid="recipes-status">
+            {said}
           </p>
-        )}
-        {groups.map((g) => (
-          <section key={g.title}>
-            <h2>{g.title}</h2>
-            <ul className="list" data-testid="recipe-list">
-              {g.items.map((r) => (
-                <li key={r.id} data-testid={`recipe-${r.id}`}>
-                  {deleting === r.id ? (
-                    <ConfirmDelete
-                      onKeep={() => setDeleting(null)}
-                      onDelete={async () => {
-                        await store.deleteRecipe(r.id);
-                        setDeleting(null);
-                        await onChanged();
-                      }}
-                    >
-                      Delete the recipe “{r.name}”? Rows from its past runs stay in History.
-                    </ConfirmDelete>
-                  ) : (
-                    <>
-                      <div className="list-main">
-                        {renaming === r.id ? (
-                          <Rename
-                            value={r.name}
-                            onDone={async (name) => {
-                              setRenaming(null);
-                              if (!name) return;
-                              await store.saveRecipe({ ...r, name, updatedAt: Date.now() });
-                              await onChanged();
-                            }}
-                          />
-                        ) : (
-                          <strong>{r.name}</strong>
-                        )}
-                        <small>{r.site}</small>
-                        <small>
-                          {count(r.pattern.fields.length, 'column')}, {nextName(r.next.type).toLowerCase()},{' '}
-                          {limitsText(r.limits)}
-                        </small>
-                        {r.lastRunAt && <small>Last run {when(r.lastRunAt)}</small>}
-                      </div>
-                      <Button disabled={busy} onClick={() => onRun(r)} data-testid={`recipe-run-${r.id}`}>
-                        Run
-                      </Button>
-                      <MenuButton
-                        label={`More for ${r.name}`}
-                        testid={`recipe-menu-${r.id}`}
-                        items={[
-                          ...(site?.url && site.hostname === r.site && !sameAddress(site.url, r.startUrl)
-                            ? [
-                                {
-                                  label: 'Run on the page now open',
-                                  testid: 'recipe-run-here',
-                                  disabled: busy,
-                                  onSelect: () => onRun(r, site.url),
-                                },
-                              ]
-                            : []),
-                          { label: 'Rename', testid: 'recipe-rename', onSelect: () => setRenaming(r.id) },
-                          {
-                            label: 'Export as a file',
-                            testid: 'recipe-export',
-                            onSelect: () => {
-                              download(recipeFileName(r), recipeToFile(r), 'application/json');
-                              setSaid(`Exported ${recipeFileName(r)}`);
+          {busy && <p className="hint">A run is going on. Recipes can run once it has ended or paused.</p>}
+          {!groups.length && (
+            <div className="card blank">
+              <Icon name="saved" size={26} />
+              <p data-testid="no-recipes">
+                Nothing saved yet. After a run, save it as a recipe to collect the same data again in one click.
+              </p>
+            </div>
+          )}
+          {groups.map((g) => (
+            <section key={g.title}>
+              <h2>{g.title}</h2>
+              <ul className="card rows list" data-testid="recipe-list">
+                {g.items.map((r) => (
+                  <li key={r.id} data-testid={`recipe-${r.id}`}>
+                    {deleting === r.id ? (
+                      <ConfirmDelete
+                        onKeep={() => setDeleting(null)}
+                        onDelete={async () => {
+                          await store.deleteRecipe(r.id);
+                          setDeleting(null);
+                          await onChanged();
+                        }}
+                      >
+                        Delete the recipe “{r.name}”? Rows from its past runs stay in History.
+                      </ConfirmDelete>
+                    ) : (
+                      <>
+                        <div className="list-main">
+                          {renaming === r.id ? (
+                            <Rename
+                              value={r.name}
+                              onDone={async (name) => {
+                                setRenaming(null);
+                                if (!name) return;
+                                await store.saveRecipe({ ...r, name, updatedAt: Date.now() });
+                                await onChanged();
+                              }}
+                            />
+                          ) : (
+                            <strong>{r.name}</strong>
+                          )}
+                          <small>{r.site}</small>
+                          <small>
+                            {count(r.pattern.fields.length, 'column')}, {nextName(r.next.type).toLowerCase()},{' '}
+                            {limitsText(r.limits)}
+                          </small>
+                          {r.lastRunAt && <small>Last run {when(r.lastRunAt)}</small>}
+                        </div>
+                        <Button disabled={busy} onClick={() => onRun(r)} data-testid={`recipe-run-${r.id}`}>
+                          Run
+                        </Button>
+                        <MenuButton
+                          label={`More for ${r.name}`}
+                          testid={`recipe-menu-${r.id}`}
+                          items={[
+                            ...(site?.url && site.hostname === r.site && !sameAddress(site.url, r.startUrl)
+                              ? [
+                                  {
+                                    label: 'Run on the page now open',
+                                    testid: 'recipe-run-here',
+                                    disabled: busy,
+                                    onSelect: () => onRun(r, site.url),
+                                  },
+                                ]
+                              : []),
+                            { label: 'Rename', testid: 'recipe-rename', onSelect: () => setRenaming(r.id) },
+                            {
+                              label: 'Export as a file',
+                              testid: 'recipe-export',
+                              onSelect: () => {
+                                download(recipeFileName(r), recipeToFile(r), 'application/json');
+                                setSaid(`Exported ${recipeFileName(r)}`);
+                              },
                             },
-                          },
-                          {
-                            label: 'Delete',
-                            danger: true,
-                            testid: 'recipe-delete',
-                            onSelect: () => setDeleting(r.id),
-                          },
-                        ]}
-                      />
-                    </>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
+                            {
+                              label: 'Delete',
+                              danger: true,
+                              testid: 'recipe-delete',
+                              onSelect: () => setDeleting(r.id),
+                            },
+                          ]}
+                        />
+                      </>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
       </div>
     </div>
   );

@@ -12,25 +12,100 @@ import {
 import { createPortal } from 'react-dom';
 
 const PATHS = {
-  more: 'M8 3.2v.1M8 8v.1M8 12.8v.1',
-  close: 'M4 4l8 8M12 4l-8 8',
-  plus: 'M8 3v10M3 8h10',
-  undo: 'M6 3 3 6l3 3M3.5 6H10a3.2 3.2 0 0 1 0 6.5H7',
-  check: 'M3 8.5 6.4 12 13 4.5',
-  restore: 'M3 8a5 5 0 1 0 1.6-3.7M3 3v2.6h2.6',
+  more: 'M10 4.5v.1M10 10v.1M10 15.5v.1',
+  close: 'm5.5 5.5 9 9M14.5 5.5l-9 9',
+  plus: 'M10 4.5v11M4.5 10h11',
+  back: 'M16 10H4.5M9 5l-5 5 5 5',
+  next: 'm8 5 5 5-5 5',
+  undo: 'M7.5 4 4 7.5 7.5 11M4.5 7.5h7.2a4 4 0 0 1 0 8H8.5',
+  restore: 'M4 10a6 6 0 1 0 2-4.5M4 4v3h3',
+  import: 'M10 3.5v9M6.5 9l3.5 3.5L13.5 9M4 16.5h12',
+  info: 'M10 9.3v4M10 6.6v.1M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z',
+  warn: 'M10 8v3.4M10 14v.1M8.8 3.9 2.7 14.6a1.4 1.4 0 0 0 1.2 2.1h12.2a1.4 1.4 0 0 0 1.2-2.1L11.2 3.9a1.4 1.4 0 0 0-2.4 0Z',
+  pick: 'm4 3.5 12.5 5-5.3 2.2L9 16 4 3.5Z',
+  saved: 'M5.5 3.5h9v13L10 13l-4.5 3.5v-13Z',
+  past: 'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z|M10 6v4.3l2.8 1.7',
 } as const;
+export type IconName = keyof typeof PATHS;
 
-export function Icon({ name }: { name: keyof typeof PATHS }) {
+export function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
   return (
-    <svg className="icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-      <path d={PATHS[name]} />
+    <svg className={`icon icon-${name}`} viewBox="0 0 20 20" width={size} height={size} aria-hidden="true">
+      {PATHS[name].split('|').map((d) => (
+        <path key={d} d={d} />
+      ))}
     </svg>
+  );
+}
+
+/**
+ * The block of colour that opens a screen. `card` is what to do next and
+ * overlaps it.
+ */
+export function Stage({
+  title,
+  titleId,
+  left,
+  right,
+  tone = 'go',
+  children,
+  card,
+}: {
+  title: string;
+  titleId?: string;
+  left?: ReactNode;
+  right?: ReactNode;
+  tone?: 'go' | 'held';
+  children: ReactNode;
+  card?: ReactNode;
+}) {
+  return (
+    <>
+      <header className="stage" data-tone={tone}>
+        <Bar title={title} titleId={titleId} left={left} right={right} />
+        <div className="stage-main">{children}</div>
+      </header>
+      {card && <div className="card stage-card">{card}</div>}
+    </>
+  );
+}
+
+function Bar({
+  title,
+  titleId,
+  left,
+  right,
+}: {
+  title: string;
+  titleId?: string;
+  left?: ReactNode;
+  right?: ReactNode;
+}) {
+  return (
+    <div className="bar">
+      <div>{left}</div>
+      <div className="bar-title" title={title} data-testid={titleId}>
+        {title}
+      </div>
+      <div>{right}</div>
+    </div>
+  );
+}
+
+/** Heading of Recipes and History. */
+export function PlaceBar({ title, right }: { title: string; right?: ReactNode }) {
+  return (
+    <div className="bar plain-bar">
+      <div />
+      <h1 className="bar-title">{title}</h1>
+      <div>{right}</div>
+    </div>
   );
 }
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   ref?: Ref<HTMLButtonElement>;
-  look?: 'primary' | 'plain' | 'quiet' | 'danger';
+  look?: 'primary' | 'plain' | 'danger';
 };
 export function Button({ look = 'plain', className = '', ...rest }: ButtonProps) {
   return <button type="button" className={`btn btn-${look} ${className}`} {...rest} />;
@@ -64,20 +139,19 @@ export function Notice({
   testid?: string;
 }) {
   return (
-    <div className={`notice notice-${tone}`} role={tone === 'warn' ? 'alert' : undefined} data-testid={testid}>
+    <div className={`card notice notice-${tone}`} role={tone === 'warn' ? 'alert' : undefined} data-testid={testid}>
+      <Icon name={tone} />
       <div className="notice-text">{children}</div>
       {actions && <div className="actions">{actions}</div>}
     </div>
   );
 }
 
-/** Text swiped with the highlighter. The swipe is redrawn whenever the number changes. */
-export function Marked({ children, swipe, testid, n }: { children: ReactNode; swipe: unknown; testid: string; n: number }) {
+/** The number a screen is about, with what it counts. */
+export function Total({ n, unit, testid }: { n: number; unit: string; testid: string }) {
   return (
-    <p className="marked-line" aria-live="polite" aria-atomic="true">
-      <span className="marked" key={String(swipe)} data-testid={testid} data-count={n}>
-        {children}
-      </span>
+    <p className="total" aria-live="polite" aria-atomic="true" data-testid={testid} data-count={n}>
+      <strong>{n.toLocaleString()}</strong> {unit}
     </p>
   );
 }
@@ -266,7 +340,12 @@ export function ConfirmDelete({
   const ref = useRef<HTMLButtonElement>(null);
   useEffect(() => ref.current?.focus(), []);
   return (
-    <div className="confirm" role="alertdialog" aria-label="Confirm delete" onKeyDown={(e) => e.key === 'Escape' && onKeep()}>
+    <div
+      className="confirm"
+      role="alertdialog"
+      aria-label="Confirm delete"
+      onKeyDown={(e) => e.key === 'Escape' && onKeep()}
+    >
       <p>{children}</p>
       <div className="actions">
         <Button look="danger" onClick={onDelete} data-testid="confirm-delete">

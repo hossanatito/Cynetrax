@@ -5,6 +5,7 @@ import type { ColumnView } from '@/shared/types';
 import { moveColumn, patchColumn } from '@/ui/columns';
 import { limitsText, originPatternOf, sameAddress } from '@/ui/format';
 import { EMPTY_LIMITS, readLimits } from '@/ui/limits';
+import { pageBars } from '@/ui/pageBars';
 import { createTableBuilder } from '@/ui/table';
 import { fakePattern, fakeRow } from '@/ui/dev/fakes';
 
@@ -90,5 +91,33 @@ describe('createTableBuilder', () => {
     check([...rows, rows[0]!]);
     columns = columns.map((c) => ({ ...c, hidden: true }));
     check();
+  });
+});
+
+describe('pageBars', () => {
+  const rows = (perPage: Record<number, number>) =>
+    Object.entries(perPage).flatMap(([p, n]) => Array.from({ length: n }, () => ({ pageNumber: Number(p) })));
+  const full = (pages: number) => rows(Object.fromEntries(Array.from({ length: pages }, (_, i) => [i + 1, 2])));
+
+  it('has one bar per page, empty pages included', () => {
+    expect(pageBars(rows({ 3: 20, 5: 7 }), { live: false }).map((b) => [b.from, b.rows])).toEqual([[3, 20], [4, 0], [5, 7]]);
+  });
+  it('keeps room for pages still to come', () => {
+    expect(pageBars(rows({ 1: 5 }), { live: true, planned: 4 }).map((b) => b.rows)).toEqual([5, 0, 0, 0]);
+    expect(pageBars(rows({ 1: 5 }), { live: true, planned: 500 })).toHaveLength(1);
+  });
+  it('shows the newest pages of a long run going on', () => {
+    const bars = pageBars(full(100), { live: true });
+    expect([bars[0]!.from, bars.at(-1)!.to, bars.length]).toEqual([77, 100, 24]);
+  });
+  it('covers every page of a long finished run, with comparable heights', () => {
+    const bars = pageBars(full(101), { live: false });
+    expect(bars.length).toBeLessThanOrEqual(24);
+    expect(bars.reduce((n, b) => n + b.rows, 0)).toBe(202);
+    expect(new Set(bars.map((b) => b.height))).toEqual(new Set([2]));
+    expect(bars.at(-1)!.to).toBe(101);
+  });
+  it('is empty without rows', () => {
+    expect(pageBars([], { live: true, planned: 3 })).toEqual([]);
   });
 });

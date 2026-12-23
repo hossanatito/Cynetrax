@@ -8,7 +8,8 @@ import type { Store } from './App';
 import { moveColumn, patchColumn } from './columns';
 import { copyTable, download } from './files';
 import { count, duplicatesOf, hostOf, originPatternOf } from './format';
-import { Button, focusIfLost, Icon, Marked, Notice } from './parts';
+import { Pages } from './Pages';
+import { Button, focusIfLost, Icon, Notice, Stage, Total } from './parts';
 import type { RunSession, SessionView } from './session';
 import { Sheet, type SheetEdits } from './Sheet';
 import { createTableBuilder } from './table';
@@ -68,8 +69,10 @@ export function RunView({
     return (
       <div className="view">
         <div className="scroll">
-          <h1>Starting the run</h1>
-          <p>Opening the page.</p>
+          <Stage title="Cynetrax">
+            <h1>Starting the run</h1>
+            <p>Opening the page</p>
+          </Stage>
         </div>
       </div>
     );
@@ -79,90 +82,124 @@ export function RunView({
   const shown = active ? run.uniqueRowCount : table.rows.length;
   const duplicates = active ? duplicatesOf(run) : table.duplicates;
 
+  const paused = !active && run.status === 'paused';
+  const { limits } = run;
+  const planned = limits.toPage ?? (limits.maxPages && limits.maxPages + (limits.fromPage ?? 1) - 1);
+
   return (
-    <div className="view run-view">
-      <div className="run-top" ref={top} tabIndex={-1}>
-        <div className="run-title">
-          <Marked swipe={active ? 'live' : run.status} n={shown} testid="row-count">
-            {count(shown, 'row')}
-          </Marked>
-          <span className="run-site" title={run.title}>
-            {run.site}
-          </span>
-        </div>
-        {active ? (
-          <Live view={view} run={run} duplicates={duplicates} session={session} />
-        ) : run.status === 'paused' ? (
-          <Paused run={run} bridge={bridge} onResume={onResume} onPickAgain={onPickAgain} session={session} />
-        ) : (
-          <p data-testid="stop-reason">{run.message ?? (run.stopReason ? stopText(run.stopReason, run) : 'Finished.')}</p>
-        )}
-        {view.error && (
-          <Notice tone="warn">
-            <p>{view.error}</p>
-          </Notice>
-        )}
-        {!active && duplicates > 0 && (
-          <label className="switch">
-            <input
-              type="checkbox"
-              role="switch"
-              checked={includeDuplicates}
-              data-testid="duplicates-toggle"
-              onChange={(e) => void session.edit({ includeDuplicates: e.currentTarget.checked })}
-            />
-            <span>
-              {includeDuplicates
-                ? `Showing ${count(duplicates, 'duplicate row')}`
-                : `${count(duplicates, 'duplicate row')} removed. Bring them back`}
-            </span>
-          </label>
-        )}
-      </div>
-
-      {shown > 0 ? (
-        <>
-          <Sheet
-            table={table}
-            label={active ? 'Rows collected so far' : 'Result'}
-            columns={run.columns}
-            edits={edits}
-            follow={active || run.status === 'paused'}
-            firstRow={active ? Math.max(0, shown - table.rows.length) : 0}
-          />
-          {hidden.length > 0 && (
-            <div className="deleted">
-              <span>Deleted columns</span>
-              {hidden.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  title={`Bring back ${c.name}`}
-                  aria-label={`Bring back ${c.name}`}
-                  data-testid={`column-restore-${c.id}`}
-                  onClick={() => void session.editColumns((all) => patchColumn(all, c.id, { hidden: false }))}
-                >
-                  <Icon name="restore" />
-                  {c.name}
-                </button>
-              ))}
-            </div>
+    <div className="view">
+      <div className="scroll run-view" ref={top} tabIndex={-1}>
+        <Stage
+          title={run.site}
+          tone={paused ? 'held' : 'go'}
+          right={
+            !active && (
+              <button
+                type="button"
+                className="bar-btn"
+                aria-label="New run"
+                title="Pick something new"
+                data-testid="new-run"
+                onClick={onStartOver}
+              >
+                <Icon name="plus" size={18} />
+                New
+              </button>
+            )
+          }
+          card={
+            active ? (
+              <Live view={view} run={run} duplicates={duplicates} session={session} />
+            ) : paused ? (
+              <Paused run={run} bridge={bridge} onResume={onResume} onPickAgain={onPickAgain} session={session} />
+            ) : (
+              run.rowCount > 0 && <Exports run={run} table={table} />
+            )
+          }
+        >
+          <Total n={shown} unit={shown === 1 ? 'row' : 'rows'} testid="row-count" />
+          {active ? (
+            <p className="phase" data-testid="phase">
+              <Phase view={view} run={run} />
+            </p>
+          ) : (
+            !paused && (
+              <p data-testid="stop-reason">
+                {run.message ?? (run.stopReason ? stopText(run.stopReason, run) : 'Finished.')}
+              </p>
+            )
           )}
-        </>
-      ) : (
-        <p className="blank">{active ? 'Rows show here as they are read.' : 'No rows were collected.'}</p>
-      )}
+          <Pages rows={rows} version={rowsVersion} planned={planned} live={active} />
+        </Stage>
 
-      {!active && (
-        <Finish
-          key={run.id}
-          run={run}
-          table={table}
-          store={store}
-          onStartOver={onStartOver}
-          onRecipesChanged={onRecipesChanged}
-        />
-      )}
+        <div className="body run-body">
+          {view.error && (
+            <Notice tone="warn">
+              <p>{view.error}</p>
+            </Notice>
+          )}
+          {!active && duplicates > 0 && (
+            <label className="switch">
+              <span>
+                Include {count(duplicates, 'duplicate row')}
+              </span>
+              <input
+                type="checkbox"
+                role="switch"
+                checked={includeDuplicates}
+                data-testid="duplicates-toggle"
+                onChange={(e) => void session.edit({ includeDuplicates: e.currentTarget.checked })}
+              />
+            </label>
+          )}
+          {shown > 0 ? (
+            <>
+              <Sheet
+                table={table}
+                label={active ? 'Rows collected so far' : 'Result'}
+                columns={run.columns}
+                edits={edits}
+                follow={active || run.status === 'paused'}
+                firstRow={active ? Math.max(0, shown - table.rows.length) : 0}
+              />
+              {hidden.length > 0 && (
+                <section>
+                  <h2>Deleted columns</h2>
+                  <div className="chips">
+                    {hidden.map((c) => (
+                      <button
+                        key={c.id}
+                        type="button"
+                        className="chip"
+                        title={`Bring back ${c.name}`}
+                        aria-label={`Bring back ${c.name}`}
+                        data-testid={`column-restore-${c.id}`}
+                        onClick={() => void session.editColumns((all) => patchColumn(all, c.id, { hidden: false }))}
+                      >
+                        <Icon name="restore" size={16} />
+                        {c.name}
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              )}
+            </>
+          ) : (
+            !paused && (
+              <p className="card blank">{active ? 'Rows show here as they are read.' : 'No rows were collected.'}</p>
+            )
+          )}
+          {paused && run.rowCount > 0 && (
+            <section>
+              <h2>Take the rows so far</h2>
+              <Exports run={run} table={table} quiet />
+            </section>
+          )}
+          {!active && run.rowCount > 0 && (
+            <SaveRecipe key={run.id} run={run} store={store} onRecipesChanged={onRecipesChanged} />
+          )}
+        </div>
+      </div>
     </div>
   );
 }
@@ -187,19 +224,7 @@ function Live({
   if (limits.maxRows) facts.push(['Row limit', limits.maxRows.toLocaleString(), 'row-limit']);
   return (
     <>
-      <p className="phase" data-testid="phase">
-        <span className="live-dot" aria-hidden="true" />
-        {asked === 'pause' ? 'Pausing once this page is saved' : asked === 'stop' ? 'Stopping' : <Phase view={view} run={run} />}
-      </p>
-      <dl className="facts">
-        {facts.map(([name, value, id]) => (
-          <div key={id}>
-            <dt>{name}</dt>
-            <dd data-testid={id}>{value}</dd>
-          </div>
-        ))}
-      </dl>
-      <div className="actions">
+      <div className="pair">
         <Button
           data-testid="pause"
           disabled={!!asked}
@@ -221,6 +246,15 @@ function Live({
           Stop
         </Button>
       </div>
+      {asked && <p role="status">{asked === 'pause' ? 'Pausing once this page is saved.' : 'Stopping.'}</p>}
+      <dl className="facts">
+        {facts.map(([name, value, id]) => (
+          <div key={id}>
+            <dt>{name}</dt>
+            <dd data-testid={id}>{value}</dd>
+          </div>
+        ))}
+      </dl>
       <p className="hint">Keep this panel and the tab open. Closing the panel pauses the run.</p>
     </>
   );
@@ -241,9 +275,7 @@ function Phase({ view, run }: { view: SessionView; run: RunRecord }) {
           ? 'Loading more items'
           : `Going to page ${view.page}`;
     case 'skipping':
-      return view.resumed
-        ? 'Going back to where the run stopped'
-        : `Passing page ${view.page}, before your range`;
+      return view.resumed ? 'Going back to where the run stopped' : `Passing page ${view.page}, before your range`;
     case 'idle':
       return 'Finishing';
   }
@@ -275,29 +307,29 @@ function Paused({
   const low = run.pauseReason === 'low-match';
   const frame = useMissingFrame(bridge, run);
   return (
-    <Notice
-      tone="warn"
-      testid="paused"
-      actions={
-        low ? (
+    <div className="paused" role="alert" data-testid="paused">
+      <p data-testid="pause-reason">{run.message}</p>
+      {frame && (
+        <Button data-testid="grant-frame" onClick={frame.allow}>
+          Allow {frame.hostname}
+        </Button>
+      )}
+      <div className="pair">
+        {low ? (
           <>
-            <Button look="primary" data-testid="continue-anyway" onClick={() => onResume(run, { acceptLowMatch: true })}>
-              Continue anyway
-            </Button>
             <Button data-testid="pick-again" onClick={onPickAgain}>
               Pick again
+            </Button>
+            <Button
+              look="primary"
+              data-testid="continue-anyway"
+              onClick={() => onResume(run, { acceptLowMatch: true })}
+            >
+              Continue
             </Button>
           </>
         ) : (
           <>
-            {frame && (
-              <Button data-testid="grant-frame" onClick={frame.allow}>
-                Allow {frame.hostname}
-              </Button>
-            )}
-            <Button look="primary" data-testid="resume" onClick={() => onResume(run)}>
-              Resume
-            </Button>
             <Button
               data-testid="finish"
               onClick={() =>
@@ -306,12 +338,13 @@ function Paused({
             >
               End here
             </Button>
+            <Button look="primary" data-testid="resume" onClick={() => onResume(run)}>
+              Resume
+            </Button>
           </>
-        )
-      }
-    >
-      <p data-testid="pause-reason">{run.message}</p>
-    </Notice>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -330,41 +363,19 @@ function useMissingFrame(bridge: Bridge, run: RunRecord) {
   if (!pattern || !missing) return null;
   return {
     hostname: hostOf(url),
-    allow: () => void bridge.requestAccess(pattern).then((ok) => ok && setMissing(false), () => {}),
+    allow: () =>
+      void bridge.requestAccess(pattern).then(
+        (ok) => ok && setMissing(false),
+        () => {},
+      ),
   };
 }
 
-function Finish({
-  run,
-  table,
-  store,
-  onStartOver,
-  onRecipesChanged,
-}: {
-  run: RunRecord;
-  table: OutputTable;
-  store: Store;
-  onStartOver: () => void;
-  onRecipesChanged: () => void;
-}) {
+/** Runs one action at a time and says how it went. */
+function useAction() {
   const [said, setSaid] = useState('');
   const [failed, setFailed] = useState('');
   const [busy, setBusy] = useState(false);
-  const [name, setName] = useState(run.title && run.title !== run.site ? run.title.slice(0, 60) : run.site);
-  const [recipe, setRecipe] = useState<Recipe | null>(null);
-  useEffect(() => {
-    if (!run.recipeId) return;
-    void store.getRecipe(run.recipeId).then((r) => {
-      if (!r) return;
-      setRecipe(r);
-      setName(r.name);
-    });
-  }, [store, run.recipeId]);
-  // Under its old name the recipe is changed. Under a new name it is a new one.
-  const updates = recipe?.name === name.trim() ? recipe : null;
-  const empty = table.rows.length === 0 || table.columns.length === 0;
-  const look = run.status === 'done' ? 'primary' : 'plain';
-
   const act = async (work: () => Promise<string>, problem: string) => {
     setBusy(true);
     setFailed('');
@@ -378,6 +389,12 @@ function Finish({
       setBusy(false);
     }
   };
+  return { said, failed, busy, act };
+}
+
+function Exports({ run, table, quiet }: { run: RunRecord; table: OutputTable; quiet?: boolean }) {
+  const { said, failed, busy, act } = useAction();
+  const off = busy || table.rows.length === 0 || table.columns.length === 0;
 
   const save = (ext: 'csv' | 'xlsx') =>
     act(async () => {
@@ -387,32 +404,17 @@ function Finish({
       return `Exported ${file}`;
     }, 'The file could not be made. Try again, or export the other format.');
 
-  const saveRecipe = () =>
-    act(async () => {
-      const made = recipeFromRun(run, name.trim());
-      await store.saveRecipe(updates ? { ...updates, ...made, id: updates.id, createdAt: updates.createdAt } : made);
-      onRecipesChanged();
-      return updates ? `Updated “${name.trim()}”.` : `Saved “${name.trim()}”. Find it under Recipes.`;
-    }, 'The recipe could not be saved. Check that this device has free space.');
-
-  const again = (
-    <Button look="quiet" onClick={onStartOver} data-testid="new-run">
-      Start something new
-    </Button>
-  );
-  if (!run.rowCount) return <div className="finish">{again}</div>;
-
   return (
-    <div className="finish">
-      <div className="exports">
-        <Button look={look} disabled={empty || busy} onClick={() => save('xlsx')} data-testid="export-xlsx">
-          Export Excel
-        </Button>
-        <Button look={look} disabled={empty || busy} onClick={() => save('csv')} data-testid="export-csv">
+    <div className="exports">
+      <Button look={quiet ? 'plain' : 'primary'} disabled={off} onClick={() => save('xlsx')} data-testid="export-xlsx">
+        Export Excel
+      </Button>
+      <div className="pair">
+        <Button disabled={off} onClick={() => save('csv')} data-testid="export-csv">
           Export CSV
         </Button>
         <Button
-          disabled={empty || busy}
+          disabled={off}
           data-testid="copy"
           onClick={() =>
             act(async () => {
@@ -427,28 +429,58 @@ function Finish({
       <p className={failed ? 'said error' : 'said'} role="status" data-testid="export-status">
         {failed || said}
       </p>
-      <form
-        className="recipe-form"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (name.trim()) void saveRecipe();
-        }}
-      >
-        <label>
-          <span>Save to run again</span>
-          <input
-            value={name}
-            maxLength={80}
-            data-testid="recipe-name"
-            aria-label="Recipe name"
-            onChange={(e) => setName(e.currentTarget.value)}
-          />
-        </label>
+    </div>
+  );
+}
+
+function SaveRecipe({ run, store, onRecipesChanged }: { run: RunRecord; store: Store; onRecipesChanged: () => void }) {
+  const { said, failed, busy, act } = useAction();
+  const [name, setName] = useState(run.title && run.title !== run.site ? run.title.slice(0, 60) : run.site);
+  const [recipe, setRecipe] = useState<Recipe | null>(null);
+  useEffect(() => {
+    if (!run.recipeId) return;
+    void store.getRecipe(run.recipeId).then((r) => {
+      if (!r) return;
+      setRecipe(r);
+      setName(r.name);
+    });
+  }, [store, run.recipeId]);
+  // Under its old name the recipe is changed. Under a new name it is a new one.
+  const updates = recipe?.name === name.trim() ? recipe : null;
+
+  const save = () =>
+    act(async () => {
+      const made = recipeFromRun(run, name.trim());
+      await store.saveRecipe(updates ? { ...updates, ...made, id: updates.id, createdAt: updates.createdAt } : made);
+      onRecipesChanged();
+      return updates ? `Updated “${name.trim()}”.` : `Saved “${name.trim()}”. Find it under Recipes.`;
+    }, 'The recipe could not be saved. Check that this device has free space.');
+
+  return (
+    <form
+      className="card recipe-form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (name.trim()) void save();
+      }}
+    >
+      <label htmlFor="recipe-name">Run this again later</label>
+      <div className="recipe-line">
+        <input
+          id="recipe-name"
+          value={name}
+          maxLength={80}
+          data-testid="recipe-name"
+          aria-label="Recipe name"
+          onChange={(e) => setName(e.currentTarget.value)}
+        />
         <button type="submit" className="btn btn-plain" disabled={!name.trim() || busy} data-testid="save-recipe">
           {updates ? 'Update recipe' : 'Save recipe'}
         </button>
-      </form>
-      {again}
-    </div>
+      </div>
+      <p className={failed ? 'said error' : 'said'} role="status" data-testid="recipe-status">
+        {failed || said}
+      </p>
+    </form>
   );
 }

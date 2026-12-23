@@ -6,10 +6,10 @@
 export type OutlineKind = 'item' | 'value' | 'next' | 'hover';
 
 const STYLES: Record<OutlineKind, string> = {
-  item: 'border:1px dashed #0c5a3f;border-radius:4px;',
-  value: 'border:2px solid #0c5a3f;background:rgba(12,90,63,.14);border-radius:3px;',
-  next: 'border:3px solid #c2410c;background:rgba(194,65,12,.14);border-radius:4px;',
-  hover: 'border:2px solid #111827;box-shadow:0 0 0 2px #fff;border-radius:3px;',
+  item: 'border:1px dashed #007a4d;border-radius:4px;',
+  value: 'border:2px solid #007a4d;background:rgba(0,122,77,.14);border-radius:3px;',
+  next: 'border:3px solid #b34700;background:rgba(179,71,0,.14);border-radius:4px;',
+  hover: 'border:2px solid #000;box-shadow:0 0 0 2px #fff;border-radius:3px;',
 };
 const PAD: Record<OutlineKind, number> = { item: 3, value: 1, next: 4, hover: 2 };
 

@@ -11,7 +11,8 @@ import { cellText } from '@/core/output';
 import type { ColumnType, ColumnView, OutputColumn, OutputTable } from '@/shared/types';
 import { Icon, Menu, NameInput } from './parts';
 
-export const ROW_HEIGHT = 28;
+/** Also set in styles.css. */
+export const ROW_HEIGHT = 32;
 const SPARE_ROWS = 12;
 
 export interface SheetEdits {

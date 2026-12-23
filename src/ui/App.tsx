@@ -5,7 +5,7 @@ import { configFromRecipe } from '@/storage';
 import { Extract } from './Extract';
 import { originPatternOf } from './format';
 import { History } from './History';
-import { Notice } from './parts';
+import { Icon, Notice } from './parts';
 import { Recipes } from './Recipes';
 import { RunSession, useSession } from './session';
 import './styles.css';
@@ -13,9 +13,9 @@ import './styles.css';
 export type Store = RunStore & RecipeStore;
 
 const TABS = [
-  { id: 'extract', label: 'Extract' },
-  { id: 'recipes', label: 'Recipes' },
-  { id: 'history', label: 'History' },
+  { id: 'extract', label: 'Extract', icon: 'pick' },
+  { id: 'recipes', label: 'Recipes', icon: 'saved' },
+  { id: 'history', label: 'History', icon: 'past' },
 ] as const;
 type TabId = (typeof TABS)[number]['id'];
 
@@ -85,42 +85,6 @@ export function App({ bridge, store, runs }: { bridge: Bridge; store: Store; run
 
   return (
     <div className="app">
-      <div
-        className="tabs"
-        role="tablist"
-        aria-label="Cynetrax"
-        onKeyDown={(e) => {
-          const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
-          if (!step) return;
-          const i = TABS.findIndex((t) => t.id === tab);
-          const next = TABS[(i + step + TABS.length) % TABS.length]!.id;
-          setTab(next);
-          tabRefs.current[next]?.focus();
-        }}
-      >
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            ref={(el) => {
-              tabRefs.current[t.id] = el;
-            }}
-            type="button"
-            role="tab"
-            id={`tab-${t.id}`}
-            aria-controls={`place-${t.id}`}
-            aria-selected={tab === t.id}
-            tabIndex={tab === t.id ? 0 : -1}
-            data-testid={`tab-${t.id}`}
-            onClick={() => setTab(t.id)}
-          >
-            {t.label}
-            {t.id === 'extract' && view.active && tab !== 'extract' && (
-              <span className="live-dot" title="A run is going on" />
-            )}
-          </button>
-        ))}
-      </div>
-
       {problem && (
         <div className="app-problem">
           <Notice tone="warn" testid="problem">
@@ -165,6 +129,45 @@ export function App({ bridge, store, runs }: { bridge: Bridge; store: Store; run
           />
         </main>
       )}
+
+      <div
+        className="nav"
+        role="tablist"
+        aria-label="Cynetrax"
+        onKeyDown={(e) => {
+          const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+          if (!step) return;
+          const i = TABS.findIndex((t) => t.id === tab);
+          const next = TABS[(i + step + TABS.length) % TABS.length]!.id;
+          setTab(next);
+          tabRefs.current[next]?.focus();
+        }}
+      >
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            ref={(el) => {
+              tabRefs.current[t.id] = el;
+            }}
+            type="button"
+            role="tab"
+            id={`tab-${t.id}`}
+            aria-controls={`place-${t.id}`}
+            aria-selected={tab === t.id}
+            tabIndex={tab === t.id ? 0 : -1}
+            data-testid={`tab-${t.id}`}
+            onClick={() => setTab(t.id)}
+          >
+            <span className="nav-icon">
+              <Icon name={t.icon} size={22} />
+              {t.id === 'extract' && view.active && tab !== 'extract' && (
+                <span className="live-dot" title="A run is going on" />
+              )}
+            </span>
+            {t.label}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

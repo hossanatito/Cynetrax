@@ -3,13 +3,13 @@ import { browser } from 'wxt/browser';
 import { createPickSession, findItems, readItems } from '@/core/matching';
 import {
   ListTracker,
+  addressOfPage,
   advanceInPage,
   describeControl,
   detectBlock,
   findNextCandidates,
   inScreenOrder,
   nextState,
-  pageUrlFor,
   resolveControl,
   waitForItems,
 } from '@/core/pagination';
@@ -176,10 +176,7 @@ function main(): void {
       if (link?.target && link.target !== '_self') link.target = '_self';
       return advanceInPage(document, a.next, trackerFor(a.pattern), { waitMs: a.waitMs });
     },
-    pageUrl: (a) => {
-      const { href } = nextState(document, a.next);
-      return href ? pageUrlFor(location.href, href, a.n) : null;
-    },
+    pageUrl: (a) => addressOfPage(document, a.next, a.n),
     block: () => block(0),
   };
 

@@ -55,6 +55,9 @@ export function handle({ path, q }) {
   const size = [25, 50, 100].includes(Number(q.get('per_page'))) ? Number(q.get('per_page')) : 25;
   const pages = Math.max(1, Math.ceil(list.length / size));
   const page = pageNo(q.get('page_num'));
+  // As on the real site: without a page number in the address no number is
+  // marked as current, and Next leads to page 1 once more.
+  const bare = !q.has('page_num');
   const href = (n) => esc(`/hockey/?page_num=${n}${q.has('per_page') ? `&per_page=${size}` : ''}${term ? `&q=${encodeURIComponent(term)}` : ''}`);
   const step = (n, label, sign) => `<li><a href="${href(n)}" aria-label="${label}"><span aria-hidden="true">${sign}</span></a></li>`;
   return html(layout({
@@ -77,8 +80,8 @@ ${each(pageOf(list, page, size), tr)}
   <div class="col-md-10 text-center">
     <ul class="pagination">
       ${page > 1 ? step(page - 1, 'Previous', '&laquo;') : ''}
-      ${each(range(pages, 1), (n) => (n === page ? `<li><strong>${n}</strong></li>` : `<li><a href="${href(n)}">${n}</a></li>`))}
-      ${page < pages ? step(page + 1, 'Next', '&raquo;') : ''}
+      ${each(range(pages, 1), (n) => `<li><a href="${href(n)}">${n === page && !bare ? `<strong>${n}</strong>` : n}</a></li>`)}
+      ${page < pages ? step(bare ? 1 : page + 1, 'Next', '&raquo;') : ''}
     </ul>
   </div>
   <div class="col-md-2"><label for="per_page">Per page:</label>

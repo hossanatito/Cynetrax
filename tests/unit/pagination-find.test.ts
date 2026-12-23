@@ -1,6 +1,6 @@
 import { JSDOM } from 'jsdom';
 import { describe, expect, it } from 'vitest';
-import { describeControl, findNextCandidates, nextState, resolveControl } from '@/core/pagination';
+import { addressOfPage, describeControl, findNextCandidates, nextState, resolveControl } from '@/core/pagination';
 import type { NextSpec } from '@/shared/types';
 
 const page = (body: string, url = 'https://site.test/list', head = '') =>
@@ -104,6 +104,12 @@ describe('test sites', () => {
     expect(all[0]!.spec.type).toBe('scroll');
     expect(all[0]!.score).toBeGreaterThan(20);
     expect(find(page(`${list()}<div class="loading-spinner"></div>`))[0]!.score).toBeGreaterThan(20);
+  });
+
+  it('scroll is a good guess when an empty marker follows the list', () => {
+    // As on webscraper.io/test-sites/scroll.
+    const all = find(page(`${list()}<div class="pagination-test-sites scroll-more" data-next-page="2"></div>`));
+    expect(all[0]!.spec.type).toBe('scroll');
   });
 
   it('single page: none first, weak scroll last', () => {
@@ -332,5 +338,24 @@ describe('describeControl', () => {
   it('refuses the whole page', () => {
     const doc = page(list());
     expect(describeControl(doc.body, doc, [])).toBeNull();
+  });
+});
+
+describe('address of a page', () => {
+  const links = (at: number | null, next: number) =>
+    `${list()}<ul class="pagination">${[1, 2, 3, 4]
+      .map((n) => `<li><a href="/list?page=${n}">${n === at ? `<strong>${n}</strong>` : n}</a></li>`)
+      .join('')}<li><a href="/list?page=${next}" aria-label="Next">»</a></li></ul>`;
+
+  it('trusts the page numbers, not a Next that leads to page 1 again', () => {
+    const doc = page(links(null, 1));
+    const spec = controls(doc).find((c) => c.spec.type === 'next')!.spec;
+    expect(addressOfPage(doc, spec, 3)).toBe('https://site.test/list?page=3');
+    expect(addressOfPage(doc, spec, 9)).toBe('https://site.test/list?page=9');
+  });
+
+  it('works from Next alone', () => {
+    const doc = page(quotes(1), 'https://quotes.toscrape.com/');
+    expect(addressOfPage(doc, controls(doc)[0]!.spec, 4)).toBe('https://quotes.toscrape.com/page/4/');
   });
 });

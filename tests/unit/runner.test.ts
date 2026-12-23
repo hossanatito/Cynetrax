@@ -113,6 +113,16 @@ describe('reading to the end', () => {
     expect((await controller(site, store, clock).start(config('next'))).rowCount).toBe(3);
   });
 
+  it.each([undefined, { fromPage: 2 }])('goes on when Next first leads to page 1 under another address (%o)', async (limits) => {
+    const site = new FakeSite({ type: 'next', pages: makePages(3, 2), urls: true, secondAddress: true });
+    const store = openStore(`second-${JSON.stringify(limits)}`);
+    const run = await controller(site, store, new FakeClock()).start(config('next', { limits: limits ?? {} }));
+    const rows = await store.getRows(run.id);
+    expect(run).toMatchObject({ status: 'done', stopReason: 'no-next' });
+    expect(names(rows)).toEqual(makePages(3, 2).slice(limits ? 1 : 0).flat());
+    expect([...new Set(rows.map((r) => r.pageNumber))]).toEqual(limits ? [2, 3] : [1, 2, 3]);
+  });
+
   it('stops at an empty page after the first', async () => {
     const site = new FakeSite({ type: 'next', pages: [['a'], ['b'], [], ['c']] });
     const run = await controller(site, store, clock).start(config('next'));

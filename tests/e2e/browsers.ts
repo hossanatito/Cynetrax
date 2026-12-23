@@ -38,8 +38,11 @@ export interface TestBrowser {
   quit(): Promise<void>;
 }
 
-const HOSTS = ['http://127.0.0.1/*', 'http://localhost/*'];
-const extraHosts = (process.env.E2E_HOSTS ?? '').split(',').filter(Boolean);
+const HOSTS = [
+  'http://127.0.0.1/*', 'http://localhost/*',
+  // tests/live
+  'https://quotes.toscrape.com/*', 'https://books.toscrape.com/*', 'https://www.scrapethissite.com/*', 'https://webscraper.io/*',
+];
 
 function testBuild(name: BrowserName): string {
   const source = resolve(`.output/${name}-mv3`);
@@ -48,7 +51,7 @@ function testBuild(name: BrowserName): string {
   cpSync(source, dir, { recursive: true });
   const file = join(dir, 'manifest.json');
   const manifest = JSON.parse(readFileSync(file, 'utf8'));
-  manifest.host_permissions = [...HOSTS, ...extraHosts];
+  manifest.host_permissions = HOSTS;
   writeFileSync(file, JSON.stringify(manifest));
   return dir;
 }

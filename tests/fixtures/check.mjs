@@ -65,6 +65,8 @@ paged('quotesJs', 'div.quote', { text: '.text', author: '.author', tags: '.tags 
 const COUNTRY = { name: '.country-name', capital: '.country-capital', population: '.country-population', area: '.country-area' };
 single('countries', '.row > .col-md-4.country', COUNTRY);
 single('countriesFlat', '.row > .col-md-4.country', COUNTRY);
+// From the bare address, Next leads to page 1 again (as on the real site).
+E.hockey.path = '/hockey/?page_num=1';
 paged('hockey', 'tr.team', { name: '.name', year: '.year', wins: '.wins', losses: '.losses', otLosses: '.ot-losses', pct: '.pct', gf: '.gf', ga: '.ga', diff: '.diff' }, 'a[aria-label="Next"]');
 paged('books', 'article.product_pod', { title: 'h3 a', fullTitle: 'h3 a@title', link: 'h3 a@href', image: 'img@src', price: '.price_color', availability: '.availability' }, 'li.next > a');
 paged('wsPagination', '.product-wrapper.card', PRODUCT, 'a[rel="next"]');

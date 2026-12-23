@@ -27,6 +27,7 @@ Before signing, change the add-on id `cynetrax@cynetrax.local` in `wxt.config.ts
 | `npm run ui` | The panel alone, with a made-up page behind it |
 | `npm test` | Unit tests |
 | `npm run test:e2e` | Builds, then runs every test site in real Chrome and Firefox (about 4 minutes) |
+| `npm run test:live` | The PRD's public test sites, compared row by row with the sites themselves |
 | `npm run fixtures` | The local test sites on port 4310 |
 | `npm run typecheck` | Types |
 

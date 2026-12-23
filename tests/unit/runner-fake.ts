@@ -30,6 +30,8 @@ export interface SiteOptions {
   numberedUrls?: boolean;
   /** The next control never goes away, and clicking it changes nothing. */
   endless?: boolean;
+  /** From the bare address, Next first leads to page 1 again, as "?page=1". */
+  secondAddress?: boolean;
 }
 
 /** A website in one tab. State lives in the tab, as in a real browser. */
@@ -38,6 +40,8 @@ export class FakeSite {
   /** Items a list has handed out since the document loaded. */
   private taken = 0;
   private loaded = false;
+  /** On "?page=1" instead of the bare address. */
+  private full = false;
   calls: string[] = [];
   /** Runs before every driver call; throw or return a promise to interfere. */
   before: (call: number, name: string) => void | Promise<void> = () => {};
@@ -49,6 +53,7 @@ export class FakeSite {
   }
 
   url(page = this.page) {
+    if (this.options.secondAddress && page === 1 && this.full) return `${ROOT}?page=1`;
     return this.options.urls && page > 1 ? `${ROOT}?page=${page}` : ROOT;
   }
 
@@ -73,6 +78,7 @@ export class FakeSite {
       }
       this.loaded = true;
       this.taken = 0;
+      this.full = url.includes('?page=');
       this.page = this.options.urls ? Number(new URL(url).searchParams.get('page') ?? 1) : 1;
     },
     read: async (_pattern, mode): Promise<PageRead> => {
@@ -88,12 +94,16 @@ export class FakeSite {
       await this.enter('nextState');
       const more = this.page < this.options.pages.length || this.options.endless || this.options.type === 'scroll';
       const usual: NextState = this.options.urls
-        ? { status: more ? 'ready' : 'missing', href: this.url(this.page + 1), inPlace: false }
+        ? { status: more ? 'ready' : 'missing', href: this.options.secondAddress && !this.full ? `${ROOT}?page=1` : this.url(this.page + 1), inPlace: false }
         : { status: more ? 'ready' : 'missing', inPlace: true };
       return this.options.nextState?.(this.page, usual) ?? usual;
     },
     advance: async () => {
       await this.enter('advance');
+      if (this.options.secondAddress && !this.full) {
+        this.full = true;
+        return { changed: false, added: 0 };
+      }
       if (this.page >= this.options.pages.length) return { changed: false, added: 0 };
       this.page += 1;
       return { changed: true, added: this.isList ? this.options.pages[this.page - 1]!.length : 0 };

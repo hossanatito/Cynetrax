@@ -51,4 +51,4 @@ XHR answers wait a moment. Add `?delay=ms` to a page to change that for the requ
 
 The page 3 interruptions are remembered in a cookie. `/edge/captcha/reset`, `/edge/login/reset` and `/edge/error/reset` bring them back.
 
-The real sites could not be reached when these copies were made. Check them by hand before release, above all the pager in Hockey teams, the row wrappers in Countries, and the three Web Scraper pages.
+The real sites are checked by `tests/live`. Known differences: the Web Scraper pages now sell cars and use other class names, and their load more and scroll pages use other markers.

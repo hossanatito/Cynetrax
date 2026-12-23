@@ -1,13 +1,15 @@
 /** R8: scoring everything on the page that might lead to the next items. */
 import type { NextCandidate, NextSpec } from '@/shared/types';
 import { CLICKABLE, classWords, commonAncestor, hasLayout, isDisabled, isHidden, labelsOf, looksClickable, realHref, withoutHash } from './dom';
-import { addressStep } from './address';
+import { addressStep, pageUrlFor } from './address';
 import {
   controlLocators,
   directionOf,
   displayLabel,
   innermostControl,
+  nextState,
   pagerLocators,
+  resolveControl,
   type Direction,
 } from './control';
 import { findPagers, followsPager, readPager, type Pager } from './pager';
@@ -246,12 +248,40 @@ function scrollEvidence(doc: Document, items: Element[]): boolean {
     return true;
   }
   const scope = list.parentElement ?? list;
-  return Array.from(scope.querySelectorAll('[class], [id], [role="progressbar"], [aria-busy="true"]')).some((e) => {
+  return Array.from(scope.querySelectorAll('[class], [id], [data-next-page], [data-next-url], [role="progressbar"], [aria-busy="true"]')).some((e) => {
     if (!(last.compareDocumentPosition(e) & 4) || last.contains(e) || items.includes(e)) return false;
     if (items.some((i) => i.contains(e))) return false;
     if (e.getAttribute('role') === 'progressbar' || e.getAttribute('aria-busy') === 'true') return true;
-    return [...classWords(e), ...e.id.toLowerCase().split(/[-_]+/)].some((w) => LOADER_WORDS.has(w));
+    // An empty marker that a script watches: "scroll-more", data-next-page="2".
+    const words = classWords(e);
+    const isMarker = !e.textContent?.trim() && e.childElementCount === 0;
+    if (isMarker && (words.includes('scroll') || (words.includes('load') && words.includes('more')))) return true;
+    if (isMarker && Array.from(e.attributes).some((a) => /^data-next(-|$)/.test(a.name))) return true;
+    return [...words, ...e.id.toLowerCase().split(/[-_]+/)].some((w) => LOADER_WORDS.has(w));
   });
+}
+
+/**
+ * Address of page `n`. The page numbers beside the control settle it where they
+ * can: "?page=1" behind Next may be the second page, or the first one again.
+ */
+export function addressOfPage(doc: Document, spec: NextSpec, n: number): string | null {
+  const control = resolveControl(doc, spec);
+  if (!control) return null;
+  for (const pager of findPagers(doc, [])) {
+    if (!pagerHolds(pager, control)) continue;
+    const hrefOf = (page: number) => {
+      const entry = pager.entries.find((e) => e.n === page);
+      return entry && realHref(entry.el);
+    };
+    const exact = hrefOf(n);
+    if (exact) return exact;
+    const second = hrefOf(2);
+    const derived = second ? pageUrlFor(doc.URL, second, n) : null;
+    if (derived) return derived;
+  }
+  const { href } = nextState(doc, spec);
+  return href ? pageUrlFor(doc.URL, href, n) : null;
 }
 
 /** R8, "or the user picks the control": describes what was clicked. */

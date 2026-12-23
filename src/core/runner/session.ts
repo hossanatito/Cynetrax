@@ -335,7 +335,7 @@ export class RunSession {
   }
 
   /** Go one page (or batch) further, after the delay. */
-  private async step(page: number, catchingUp = false): Promise<End | null> {
+  private async step(page: number, catchingUp = false, again = false): Promise<End | null> {
     const { next, pattern, progress } = this.run;
     const isList = next.type === 'loadmore' || next.type === 'scroll';
     const state = await this.call(() => this.driver.nextState(next, pattern));
@@ -352,7 +352,24 @@ export class RunSession {
     const outcome = await this.call(() => this.driver.advance(next, pattern));
     this.lastPageAt = this.deps.now();
     // Lists are judged by what the next read returns.
-    return isList || outcome.changed ? null : { reason: 'same-items' };
+    if (isList || outcome.changed) return null;
+    if (page === 2 && !again && (await this.isSecondAddress())) return this.step(page, catchingUp, true);
+    return { reason: 'same-items' };
+  }
+
+  /**
+   * On some sites Next leads from "/list" to "/list?page=1", which is the first
+   * page once more under its full address. That is not the end of the list.
+   */
+  private async isSecondAddress(): Promise<boolean> {
+    const { url } = await this.call(() => this.driver.read(this.run.pattern, 'all'));
+    const { progress } = this.run;
+    if (progress.visitedUrls.includes(pageAddress(url))) return false;
+    this.run = {
+      ...this.run,
+      progress: { ...progress, lastPageUrl: url, visitedUrls: [...progress.visitedUrls, pageAddress(url)] },
+    };
+    return true;
   }
 
   /** Random pause before a new page, counted from the end of the previous one. */

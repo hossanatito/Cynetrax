@@ -1,4 +1,4 @@
-<img src="brand/icon.svg" alt="" width="72">
+<img src="assets/icon/icon.svg" alt="" width="72">
 
 # Cynetrax
 
@@ -6,6 +6,7 @@ A Chrome and Firefox extension that turns one or two selected items on a web pag
 
 - [How to use it](docs/HELP.md)
 - [Privacy](docs/PRIVACY.md)
+- [Logo, icons and store pictures](assets/README.md)
 - [Product requirements](docs/PRD.md)
 - [Build phases and module map](docs/PHASES.md)
 

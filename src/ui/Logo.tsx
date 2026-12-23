@@ -1,4 +1,4 @@
-/** The hound that is also a mouse pointer, with the name. Same shapes as brand/logo.svg. */
+/** The hound that is also a mouse pointer, with the name. Same shapes as assets/logo/logo.svg. */
 export function Logo() {
   return (
     <svg className="logo" viewBox="0 0 347 68" role="img" aria-label="Cynetrax">

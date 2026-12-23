@@ -2,7 +2,7 @@
  * Makes the pictures for the Chrome and Firefox stores. Run: npm run build && npm run store
  * The panels, pages and rows come from capture.mjs; this file only arranges them.
  */
-import { mkdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { capture } from './capture.mjs';
@@ -39,14 +39,14 @@ tbody tr:first-child td { font-weight: 700 }
 td.right { text-align: right }
 `;
 
-const windowed = (path, page, panel) => `<div class="window"><div class="address"><span>harbourbooks.example/${path}</span><img src="${svg('icon')}" width="28"></div>
+const windowed = (path, page, panel) => `<div class="window"><div class="address"><span>harbourbooks.example/${path}</span><img src="${svg('icon/icon')}" width="28"></div>
 <div class="split">${img(page, 'width:787px')}${img(panel, 'width:393px')}</div></div>`;
 
 const COLUMNS = 4;
 const grid = `<table><thead><tr><th></th>${[...'ABCDEF'].slice(0, COLUMNS).map((c) => `<th>${c}</th>`).join('')}</tr></thead><tbody>${s.rows.slice(0, 22).map((r, i) => `<tr><th>${i + 1}</th>${r.slice(0, COLUMNS).map((c) => `<td class="${c.right ? 'right' : ''}">${c.text}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 
 /** The start screen's picture, large: the hound is the pointer. Its green edge keeps it apart from the rows. */
-const mark = readFileSync(at('../mark-on-green.svg'), 'utf8').replace(/^<svg[^>]*>|<title>.*<\/title>|<\/svg>\s*$/g, '');
+const mark = readFileSync(at('../logo/mark-on-green.svg'), 'utf8').replace(/^<svg[^>]*>|<title>.*<\/title>|<\/svg>\s*$/g, '');
 const scene = `<svg style="position:absolute;left:770px;top:0" width="630" height="560" viewBox="0 0 630 560" fill="none">
 ${[330, 250, 290].map((w, i) => `<g transform="translate(0 ${86 + i * 136})"><rect x="4" y="8" width="96" height="96" rx="16" fill="#fff" fill-opacity=".25"/><rect x="126" y="12" width="${w + 28}" height="54" rx="13" stroke="#fff" stroke-width="5"/><rect x="140" y="27" width="${w}" height="24" rx="6" fill="#fff"/><rect x="140" y="84" width="150" height="16" rx="5" fill="#fff" fill-opacity=".25"/></g>`).join('')}
 <g transform="translate(226 128) scale(5.6)"><circle cx="27" cy="22" r="3.2" fill="#007a4d"/><g stroke="#007a4d" stroke-width="5" stroke-linejoin="round">${mark}</g>${mark}</g></svg>`;
@@ -58,12 +58,11 @@ const PICTURES = [
   ['screenshot-4-export', 1280, 800, '', `<div class="top"><h1>A clean spreadsheet, ready to use.</h1><p>Real numbers and dates. Export to Excel or CSV, or copy.</p></div>
     ${img('resultPanel').replace('<img', '<img class="panel"').replace('style="', 'style="left:50px;top:186px;width:400px;')}
     <div class="panel" style="left:486px;top:186px;width:744px;background:#fff"><div style="height:46px;line-height:46px;padding:0 16px;font-size:17px;font-weight:600">${s.file}</div>${grid}</div>`],
-  ['screenshot-5-recipes', 1280, 800, 'green', `<div class="side" style="width:560px"><img src="${svg('mark-on-green')}" width="104" style="margin:0 0 34px -4px"><h1>Save it once. Run it again in one click.</h1><p>Your recipes and rows stay on your computer. No account, and nothing to pay.</p></div>${img('recipesPanel').replace('<img', '<img class="panel"').replace('style="', 'style="left:712px;top:56px;width:500px;')}`],
+  ['screenshot-5-recipes', 1280, 800, 'green', `<div class="side" style="width:560px"><img src="${svg('logo/mark-on-green')}" width="104" style="margin:0 0 34px -4px"><h1>Save it once. Run it again in one click.</h1><p>Your recipes and rows stay on your computer. No account, and nothing to pay.</p></div>${img('recipesPanel').replace('<img', '<img class="panel"').replace('style="', 'style="left:712px;top:56px;width:500px;')}`],
   ['banner-1400x560', 1400, 560, 'green', `<div style="position:absolute;left:84px;top:168px;font-size:124px;line-height:1;font-weight:750;letter-spacing:-.012em">Cynetrax</div><p style="position:absolute;left:92px;top:302px;font-size:38px;line-height:1.2;font-weight:550;letter-spacing:-.012em">Turn lists on the web<br>into spreadsheets</p>${scene}`],
-  ['tile-440x280', 440, 280, 'green', `<img src="${svg('mark-on-green')}" style="position:absolute;left:158px;top:44px;width:124px"><div style="position:absolute;left:0;width:100%;top:184px;text-align:center;font-size:47px;line-height:1;font-weight:750;letter-spacing:-.008em">Cynetrax</div>`],
+  ['tile-440x280', 440, 280, 'green', `<img src="${svg('logo/mark-on-green')}" style="position:absolute;left:158px;top:44px;width:124px"><div style="position:absolute;left:0;width:100%;top:184px;text-align:center;font-size:47px;line-height:1;font-weight:750;letter-spacing:-.008em">Cynetrax</div>`],
 ];
 
-mkdirSync(at('images'), { recursive: true });
 const browser = await chromium.launch();
 await Promise.all(
   PICTURES.map(async ([name, width, height, look, body]) => {
@@ -73,12 +72,12 @@ await Promise.all(
       await document.fonts.ready;
       await Promise.all([...document.images].map((i) => i.decode()));
     });
-    await page.screenshot({ path: at(`images/${name}.png`) });
+    await page.screenshot({ path: at(`../store/${name}.png`) });
   }),
 );
 // Chrome wants 96px of artwork with 16px of nothing around it.
 const page = await browser.newPage({ viewport: { width: 128, height: 128 } });
-await page.setContent(`<style>body{margin:16px}img{display:block;width:96px}</style><img src="${svg('icon')}">`);
-await page.screenshot({ path: at('images/icon-128.png'), omitBackground: true });
+await page.setContent(`<style>body{margin:16px}img{display:block;width:96px}</style><img src="${svg('icon/icon')}">`);
+await page.screenshot({ path: at('../store/icon-128.png'), omitBackground: true });
 await browser.close();
 console.log(`Made ${PICTURES.length + 1} pictures. The file's formats: ${s.formats.join(', ')}`);

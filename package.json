@@ -12,7 +12,12 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "fixtures": "node tests/fixtures/server.mjs",
-    "postinstall": "wxt prepare"
+    "postinstall": "wxt prepare",
+    "test:e2e": "npm run build && vitest run -c vitest.e2e.config.ts",
+    "icons": "node assets/scripts/icons.mjs",
+    "store": "node assets/scripts/store.mjs",
+    "ui": "vite --config src/ui/dev/vite.config.ts",
+    "test:live": "npm run build && vitest run -c vitest.live.config.ts"
   },
   "dependencies": {
     "exceljs": "^4.4.0",
@@ -21,6 +26,7 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@fontsource-variable/figtree": "^5.3.1",
     "@types/jsdom": "^30.0.0",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",

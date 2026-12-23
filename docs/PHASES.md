@@ -73,6 +73,36 @@ Each lane exports exactly this from its `index.ts`.
 **F `@/bridge`**
 - `createBridge(): Promise<Bridge>`
 
+## Risks settled
+
+- **Site access from the Firefox sidebar** works, checked with the real toolbar button and prompt in Firefox 140 and 162.
+- **Excel files inside the extension** work without `eval` in both browsers.
+
+## Checked on the live sites
+
+`npm run test:live` compares every row with a second reading of the site itself.
+
+| Site | Rows | Pages |
+| --- | --- | --- |
+| Quotes to Scrape, and its script version | 100 | 10 |
+| Countries | 250 | 1 |
+| Hockey teams | 582 | 24 |
+| Oscar winning films (2014) | one table | 1 |
+| Books to Scrape | 1,000 | 50 |
+| Web Scraper pagination, load more, scroll | 100 | 17 |
+
+Two things only the real sites showed: Next on Hockey teams first leads to page 1
+again under another address, and Web Scraper's scroll page has nothing but an
+empty marker element to say that it loads more.
+
+## Still open
+
+- Phase 3: store listings, a hosted privacy policy, your own add-on id, and signing for Firefox.
+
+- Pasting into Google Sheets and desktop Excel by hand.
+- Lists whose items have no element around them (`/edge/flat`) give one part of each item only.
+- Content inside shadow DOM is not read.
+
 ## Decisions the PRD leaves open
 
 - A row limit counts unique rows, so a 40-row limit exports exactly 40.

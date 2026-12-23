@@ -138,7 +138,11 @@ export async function createBridge(): Promise<Bridge> {
 
   return {
     getSite,
-    requestAccess: (originPattern) => browser.permissions.request({ origins: [originPattern] }),
+    requestAccess: (originPattern) => {
+      const origins = [originPattern];
+      // Firefox refuses to ask outside a click, even when access was already given.
+      return browser.permissions.request({ origins }).catch(() => browser.permissions.contains({ origins }));
+    },
     async removeAccess(originPattern) {
       await browser.permissions.remove({ origins: [originPattern] });
     },

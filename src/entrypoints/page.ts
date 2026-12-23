@@ -7,6 +7,7 @@ import {
   describeControl,
   detectBlock,
   findNextCandidates,
+  inScreenOrder,
   nextState,
   pageUrlFor,
   resolveControl,
@@ -99,7 +100,7 @@ function main(): void {
 
   function trackerFor(pattern: ExtractionPattern): ListTracker {
     const id = JSON.stringify(pattern);
-    if (tracker?.id !== id) tracker = { id, list: new ListTracker(() => readItems(document, pattern)) };
+    if (tracker?.id !== id) tracker = { id, list: new ListTracker(() => inScreenOrder(readItems(document, pattern))) };
     return tracker.list;
   }
 

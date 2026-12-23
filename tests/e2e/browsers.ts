@@ -6,7 +6,7 @@
  * the browser's own side panel. Site access is granted in the test copy of the
  * manifest, because the browser's permission prompt cannot be clicked either.
  */
-import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { chromium } from 'playwright';
@@ -148,7 +148,8 @@ async function launchFirefox(): Promise<TestBrowser> {
     .setPreference('browser.download.dir', downloads)
     .setPreference('browser.download.useDownloadDir', true);
   if (process.env.FIREFOX_BIN) options.setBinary(process.env.FIREFOX_BIN);
-  const service = new firefox.ServiceBuilder(process.env.GECKODRIVER_BIN);
+  // Newer versions only open extension pages for a driver with system access.
+  const service = new firefox.ServiceBuilder(process.env.GECKODRIVER_BIN).addArguments('--allow-system-access');
   const driver: WebDriver = await new Builder()
     .forBrowser('firefox')
     .setFirefoxOptions(options)
@@ -270,7 +271,9 @@ export async function until<T>(what: string, check: () => Promise<T | null | und
 
 export async function downloaded(dir: string, ext: string): Promise<string> {
   return until(`a ${ext} download`, async () => {
-    const f = readdirSync(dir).find((n) => n.endsWith(ext));
-    return f ? join(dir, f) : null;
+    const names = readdirSync(dir);
+    const f = names.find((n) => n.endsWith(ext));
+    // Firefox makes an empty file first and fills it at the end.
+    return f && !names.some((n) => n.endsWith('.part')) && statSync(join(dir, f)).size > 0 ? join(dir, f) : null;
   });
 }

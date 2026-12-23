@@ -48,8 +48,9 @@ export class Picker {
   }
 
   private handle = (e: Event): void => {
-    e.preventDefault();
     e.stopImmediatePropagation();
+    // Cancelling these would also cancel the mouse events that follow them.
+    if (!/^(pointer|touch)/.test(e.type)) e.preventDefault();
     if (!(e instanceof MouseEvent) || e.button !== 0) return;
     if (e.type === 'mousedown') {
       getSelection()?.removeAllRanges();

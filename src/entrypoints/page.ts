@@ -67,7 +67,7 @@ function main(): void {
     const out: { el: Element; kind: OutlineKind }[] = [];
     if (session) {
       const { items, values } = session.matches();
-      for (const el of items) out.push({ el, kind: 'item' });
+      for (const el of items) if (el !== document.body) out.push({ el, kind: 'item' });
       for (const { el } of values) out.push({ el, kind: 'value' });
     }
     const control = shownNext && shownNext.type !== 'none' ? resolveControl(document, shownNext) : null;

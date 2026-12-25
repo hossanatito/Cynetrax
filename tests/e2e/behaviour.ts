@@ -53,6 +53,22 @@ export function behaviourTests(name: BrowserName): void {
       expect(await b.page.url()).toBe(before);
     });
 
+    for (const [want, kinds] of [
+      [2, ['link']],
+      [3, ['text', 'link']],
+    ] as const) {
+      it(`a click on link text asks what to collect: answer ${want}`, async () => {
+        await flow.open('/books/');
+        await flow.pick([['.product_pod h3 a', 0, want]]);
+        await until('the columns', async () => (await flow.fieldIds()).length === kinds.length);
+        await flow.start('none');
+        await flow.finished();
+        const [first] = await flow.rows();
+        const link = expect.stringMatching(/^http:\/\/.+\/index\.html$/);
+        expect(first).toEqual(kinds.map((k) => (k === 'link' ? link : expected.books.rows[0]!.title)));
+      });
+    }
+
     it('R2: highlighting half a title selects the full title', async () => {
       await flow.open('/books/');
       await flow.tap('start-picking');
@@ -192,8 +208,11 @@ export function behaviourTests(name: BrowserName): void {
       await flow.tap(`column-menu-${price}`);
       await flow.tap(`column-left-${price}`);
       await until('the new order', async () => (await flow.run()).names[0] === 'Cost');
+      await flow.fill('export-name', 'Priced list');
       await flow.tap('export-csv');
-      const csv = readFileSync(await downloaded(b.downloads, '.csv'), 'utf8');
+      const named = await downloaded(b.downloads, '.csv');
+      expect(named.endsWith('Priced list.csv')).toBe(true);
+      const csv = readFileSync(named, 'utf8');
       expect(csv.charCodeAt(0)).toBe(0xfeff);
       const lines = csv.slice(1).trim().split('\r\n');
       expect(lines[0]!.startsWith('Cost,')).toBe(true);
@@ -251,11 +270,47 @@ export function behaviourTests(name: BrowserName): void {
 
       await flow.newRun();
       await flow.tap(`recipe-run-${shared.id}`);
+      await flow.tap('recipe-start');
       const run = await flow.finished();
       expect([run.status, run.pauseReason, run.rowCount]).toEqual(['paused', 'low-match', 0]);
       await flow.tap('continue-anyway');
       await until('the end', async () => (await flow.run())?.status === 'done');
       expect(await flow.rows()).toHaveLength(20);
+    });
+
+    it('a recipe can change its limits and columns before it runs', async () => {
+      await started('/quotes/', QUOTE, { pages: 1, delay: [0, 0] });
+      await flow.finished();
+      await flow.fill('recipe-name', 'Quotes');
+      await flow.tap('save-recipe');
+      await flow.has('recipe-status');
+      const recipe = () =>
+        b.panel.eval<{ id: string; limits: { maxPages?: number }; columns: { id: string; hidden: boolean }[] }>(`
+          const db = await new Promise((ok) => { const r = indexedDB.open('cynetrax'); r.onsuccess = () => ok(r.result); });
+          return new Promise((ok) => { const r = db.transaction('recipes').objectStore('recipes').getAll();
+            r.onsuccess = () => ok(r.result.find((x) => x.name === 'Quotes')); });`);
+      const saved = await until('the recipe', recipe);
+      const [text, author] = (await flow.run()).fields as [string, string];
+      await flow.tap('tab-recipes');
+      await flow.tap(`recipe-run-${saved.id}`);
+      await flow.has('recipe-setup');
+      await flow.fill('limit-pages', 2);
+      await flow.tap(`setup-remove-${author}`);
+      await flow.newRun();
+      await flow.tap('recipe-start');
+      const run = await flow.finished();
+      expect([run.status, run.stopReason]).toEqual(['done', 'page-limit']);
+      expect(await flow.pages()).toEqual([1, 2]);
+      const columns = await b.panel.eval<{ id: string; hidden: boolean }[]>(`
+        const db = await new Promise((ok) => { const r = indexedDB.open('cynetrax'); r.onsuccess = () => ok(r.result); });
+        const runs = await new Promise((ok) => { const r = db.transaction('runs').objectStore('runs').getAll(); r.onsuccess = () => ok(r.result); });
+        return runs.sort((a, b) => a.createdAt - b.createdAt).at(-1).columns;`);
+      expect(columns.find((c) => c.id === author)?.hidden).toBe(true);
+      expect(columns.find((c) => c.id === text)?.hidden).toBe(false);
+      // Remembered, because the switch was left on.
+      const after = await recipe();
+      expect(after.limits.maxPages).toBe(2);
+      expect(after.columns.find((c) => c.id === author)?.hidden).toBe(true);
     });
 
     it('R15: deleting a run removes its rows from the device', async () => {
@@ -274,6 +329,30 @@ export function behaviourTests(name: BrowserName): void {
       await flow.tap('confirm-delete');
       await until('the run to be gone', async () => !(await count()).runs.includes(id));
       expect((await count()).rows[id]).toBeUndefined();
+    });
+
+    it('clears all history after asking, and keeps recipes', async () => {
+      await flow.open('/countries/');
+      const stored = () =>
+        b.panel.eval<{ runs: number; rows: number; recipes: number }>(`
+          const db = await new Promise((ok) => { const r = indexedDB.open('cynetrax'); r.onsuccess = () => ok(r.result); });
+          const n = (s) => new Promise((ok) => { const r = db.transaction(s).objectStore(s).count(); r.onsuccess = () => ok(r.result); });
+          return { runs: await n('runs'), rows: await n('rows'), recipes: await n('recipes') };`);
+      const { runs, recipes } = await stored();
+      expect(runs).toBeGreaterThan(1);
+      expect(recipes).toBeGreaterThan(0);
+      await flow.tap('tab-history');
+      await flow.tap('clear-history');
+      await flow.tap('cancel-delete');
+      expect((await stored()).runs).toBeGreaterThan(1);
+      await flow.tap('clear-history');
+      await flow.tap('confirm-delete');
+      await until('an empty history', async () => {
+        const left = await stored();
+        return left.runs === 0 && left.rows === 0;
+      });
+      await flow.has('no-history');
+      expect((await stored()).recipes).toBe(recipes);
     });
   });
 }

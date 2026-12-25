@@ -4,7 +4,7 @@ import { makeColumns } from '@/core/runner';
 import type { ColumnView } from '@/shared/types';
 import { moveColumn, patchColumn } from '@/ui/columns';
 import { limitsText, originPatternOf, sameAddress } from '@/ui/format';
-import { EMPTY_LIMITS, readLimits } from '@/ui/limits';
+import { draftOf, EMPTY_LIMITS, readLimits } from '@/ui/limits';
 import { pageBars } from '@/ui/pageBars';
 import { createTableBuilder } from '@/ui/table';
 import { fakePattern, fakeRow } from '@/ui/dev/fakes';
@@ -48,6 +48,12 @@ describe('readLimits', () => {
     expect(bad({ from: '5', to: '2' })).toEqual(['to']);
     expect(bad({ delayMin: '5', delayMax: '2' })).toEqual(['delayMax']);
     expect(bad({ delayMin: 'soon' })).toEqual(['delayMin']);
+  });
+  it('fills the boxes from saved limits, which read back the same', () => {
+    const limits = { maxPages: 5, maxRows: 40, fromPage: 2, toPage: 6 };
+    const delay = { minMs: 500, maxMs: 2500 };
+    expect(readLimits(draftOf(limits, delay))).toEqual({ limits, delay, errors: {} });
+    expect(readLimits(draftOf({}, { minMs: 1000, maxMs: 3000 }))).toEqual(readLimits(EMPTY_LIMITS));
   });
   it('lets a long shortest wait stand alone', () => {
     expect(readLimits({ ...EMPTY_LIMITS, delayMin: '5', delayMax: '' }).delay).toEqual({ minMs: 5000, maxMs: 5000 });

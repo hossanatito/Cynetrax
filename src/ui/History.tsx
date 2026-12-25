@@ -22,6 +22,7 @@ export function History({
   const [runs, setRuns] = useState<RunRecord[] | null>(null);
   const [held, setHeld] = useState<Set<string>>(new Set());
   const [deleting, setDeleting] = useState<string | null>(null);
+  const [clearing, setClearing] = useState(false);
 
   const load = useCallback(async () => {
     const [all, inUse] = await Promise.all([store.listRuns(), runsHeldAnywhere()]);
@@ -41,12 +42,55 @@ export function History({
     return out;
   }, [runs]);
 
+  /** Runs going on now, here or in another window, are never cleared. */
+  const kept = useMemo(() => {
+    const ids = new Set((runs ?? []).filter((r) => r.status === 'running' && held.has(r.id)).map((r) => r.id));
+    if (view.active && view.run) ids.add(view.run.id);
+    return ids;
+  }, [runs, held, view.active, view.run]);
+  const clearable = (runs ?? []).filter((r) => !kept.has(r.id));
+
+  const clearAll = async () => {
+    const shown = view.run?.id;
+    await store.clearRuns([...kept]);
+    if (shown && !kept.has(shown)) session.close();
+    setClearing(false);
+    await load();
+  };
+
   if (!runs) return <div className="view" aria-busy="true" />;
   return (
     <div className="view">
       <div className="scroll">
-        <PlaceBar title="History" />
+        <PlaceBar
+          title="History"
+          right={
+            clearable.length > 0 && (
+              <button
+                type="button"
+                className="bar-btn"
+                title="Delete every run from this device"
+                data-testid="clear-history"
+                onClick={() => {
+                  setDeleting(null);
+                  setClearing(true);
+                }}
+              >
+                Clear all
+              </button>
+            )
+          }
+        />
         <div className="body" data-testid="history-list">
+          {clearing && clearable.length > 0 && (
+            <div className="card">
+              <ConfirmDelete onKeep={() => setClearing(false)} onDelete={() => void clearAll()}>
+                Delete {clearable.length === 1 ? 'the run' : `all ${clearable.length.toLocaleString()} runs`} and{' '}
+                {clearable.length === 1 ? 'its' : 'their'} rows from this device? Recipes are kept.
+                {kept.size > 0 && (kept.size === 1 ? ' The run going on now is kept.' : ' The runs going on now are kept.')}
+              </ConfirmDelete>
+            </div>
+          )}
           {!runs.length && (
             <div className="card blank">
               <Icon name="past" size={26} />
@@ -118,7 +162,10 @@ export function History({
                                     label: 'Delete',
                                     danger: true,
                                     testid: 'run-delete',
-                                    onSelect: () => setDeleting(run.id),
+                                    onSelect: () => {
+                                      setClearing(false);
+                                      setDeleting(run.id);
+                                    },
                                   },
                                 ]}
                               />

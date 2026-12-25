@@ -1,6 +1,6 @@
 import ExcelJS from 'exceljs';
 import { describe, expect, it } from 'vitest';
-import { buildTable, exportFileName, toClipboard, toCsv, toXlsx } from '@/core/output';
+import { buildTable, exportFileName, namedFile, toClipboard, toCsv, toXlsx } from '@/core/output';
 import { PAGE_NUMBER_COLUMN, PAGE_URL_COLUMN } from '@/shared/types';
 import type { CellValue, ColumnView, OutputTable } from '@/shared/types';
 
@@ -155,5 +155,14 @@ describe('exportFileName', () => {
     expect(exportFileName('www.example.com', date, 'xlsx')).toBe('example.com 2026-12-23.xlsx');
     expect(exportFileName('localhost:8000/a?b', date, '.csv')).toBe('localhost-8000-a-b 2026-12-23.csv');
     expect(exportFileName('', date, 'csv')).toBe('export 2026-12-23.csv');
+  });
+});
+
+describe('namedFile', () => {
+  it('makes a typed name safe and adds the extension once', () => {
+    expect(namedFile('  May prices ', 'csv')).toBe('May prices.csv');
+    expect(namedFile('report.XLSX', 'xlsx')).toBe('report.xlsx');
+    expect(namedFile('a/b:c?', '.csv')).toBe('a-b-c.csv');
+    expect(namedFile(' .. ', 'csv')).toBeNull();
   });
 });

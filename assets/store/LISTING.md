@@ -53,10 +53,9 @@ Good to know
 | Site access (optional, `*://*/*`) | Asked for one site at a time, when the user presses "Allow access to this site". Nothing is granted at install. |
 | Remote code | None. All code is in the package. |
 | Data collected | None. |
+| Support email | support@cynosurictechlabs.net |
 
 ## Still needed before publishing
 
 - A public web address for the privacy policy (`docs/PRIVACY.md`).
-- A support email or web address.
-- A permanent Firefox ID in `wxt.config.ts`, in place of `cynetrax@cynetrax.local`.
 - A check of the name and logo against existing trademarks.

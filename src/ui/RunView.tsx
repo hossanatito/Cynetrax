@@ -1,12 +1,12 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { exportFileName, toClipboard, toCsv, toXlsx } from '@/core/output';
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { exportFileName, namedFile, toClipboard, toCsv, toXlsx } from '@/core/output';
 import { stopText } from '@/core/runner';
 import { recipeFromRun } from '@/storage';
 import type { Bridge } from '@/shared/contracts';
 import type { OutputTable, Recipe, RunRecord } from '@/shared/types';
 import type { Store } from './App';
 import { moveColumn, patchColumn } from './columns';
-import { copyTable, download } from './files';
+import { canChooseLocation, copyTable, saveFile } from './files';
 import { count, duplicatesOf, hostOf, originPatternOf } from './format';
 import { Pages } from './Pages';
 import { Button, focusIfLost, Icon, Notice, Stage, Total } from './parts';
@@ -393,17 +393,42 @@ function useAction() {
 function Exports({ run, table, quiet }: { run: RunRecord; table: OutputTable; quiet?: boolean }) {
   const { said, failed, busy, act } = useAction();
   const off = busy || table.rows.length === 0 || table.columns.length === 0;
+  // Without a save dialog the name is typed here; the folder is the browser's.
+  const [chooses] = useState(canChooseLocation);
+  const fallback = exportFileName(run.site, new Date(run.createdAt), 'csv').replace(/\.csv$/, '');
+  const [typed, setTyped] = useState(fallback);
+  const nameId = useId();
 
-  const save = (ext: 'csv' | 'xlsx') =>
-    act(async () => {
-      const file = exportFileName(run.site, new Date(run.createdAt), ext);
-      if (ext === 'csv') download(file, toCsv(table), 'text/csv;charset=utf-8');
-      else download(file, (await toXlsx(table)) as BlobPart, XLSX);
-      return `Exported ${file}`;
+  const save = (ext: 'csv' | 'xlsx') => {
+    const file = (!chooses && namedFile(typed, ext)) || exportFileName(run.site, new Date(run.createdAt), ext);
+    // saveFile starts before any await, so the browser still counts the click.
+    const saving =
+      ext === 'csv'
+        ? saveFile(file, () => toCsv(table), 'text/csv;charset=utf-8', ext)
+        : saveFile(file, async () => (await toXlsx(table)) as BlobPart, XLSX, ext);
+    return act(async () => {
+      const saved = await saving;
+      return saved ? `Saved ${saved}` : '';
     }, 'The file could not be made. Try again, or export the other format.');
+  };
 
   return (
     <div className="exports">
+      {!chooses && (
+        <div className="file-name">
+          <label htmlFor={nameId}>File name</label>
+          <input
+            id={nameId}
+            value={typed}
+            maxLength={100}
+            spellCheck={false}
+            data-testid="export-name"
+            onChange={(e) => setTyped(e.currentTarget.value)}
+            onBlur={() => !namedFile(typed, 'csv') && setTyped(fallback)}
+          />
+          <small className="hint">Firefox saves to your downloads folder, unless it is set to ask each time.</small>
+        </div>
+      )}
       <Button look={quiet ? 'plain' : 'primary'} disabled={off} onClick={() => save('xlsx')} data-testid="export-xlsx">
         Export Excel
       </Button>

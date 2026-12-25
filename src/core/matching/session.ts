@@ -1,4 +1,4 @@
-import type { PickErrorCode, PickSession, PickState } from '@/shared/contracts';
+import type { PickErrorCode, PickSession, PickState, PickWant } from '@/shared/contracts';
 import type { ExtractionPattern, FieldKind, FieldSpec } from '@/shared/types';
 import { findBlockLike, inferBlocks, pairBlocks, similarSiblings } from './block';
 import { describeOddItem, itemsOfOtherList } from './exclude';
@@ -8,7 +8,7 @@ import { companionName, defaultName } from './names';
 import { findItems, matchesSafely, readField, readPage, toRows } from './read';
 import { uniqueSelectors } from './selectors';
 import { chainBetween, Shapes } from './structure';
-import { companionKinds, resolvePick } from './target';
+import { companionKinds, linkOfText, resolvePick } from './target';
 import { emailsIn, visibleText } from './values';
 
 const SAMPLE_ROWS = 5;
@@ -145,9 +145,13 @@ export function createPickSession(doc: Document): PickSession {
     return addField(found.blocks, found.block, picked, { pattern: { item: { selectors, exclude: [] }, fields: [] } });
   }
 
-  function pick(target: Element): PickState {
-    const picked = resolvePick(target);
-    if ('error' in picked) return fail(picked.error);
+  function pick(target: Element, want: PickWant = 'text'): PickState {
+    if (want === 'both') return pickBoth(target);
+    const resolved = resolvePick(target);
+    if ('error' in resolved) return fail(resolved.error);
+    // The address of the link around the text, read from the same place.
+    const asLink = want === 'link' && resolved.kind === 'text' && linkOfText(resolved.el);
+    const picked: Picked = asLink ? { el: resolved.el, kind: 'link' } : resolved;
     const { pattern } = now;
     if (!pattern) return firstPick(picked);
 
@@ -171,6 +175,23 @@ export function createPickSession(doc: Document): PickSession {
       return fail();
     }
     return fillGap(items, item, picked) ?? addField(items, item, picked, {});
+  }
+
+  /** The text, then its link address as the column after it: one step for undo. */
+  function pickBoth(target: Element): PickState {
+    const steps = history.length;
+    const before = new Set(now.pattern?.fields.map((f) => f.id));
+    const first = pick(target, 'text');
+    if (history.length === steps) return first;
+    const pattern = now.pattern;
+    const field = pattern?.fields.find((f) => !before.has(f.id)) ?? pattern?.fields.find((f) => f.id === now.active);
+    if (!pattern || !field || field.kind !== 'text' || hasCompanion(pattern, field, 'link')) return first;
+    const notice = error;
+    addCompanion(field.id, 'link');
+    // Undo goes back past both changes at once.
+    if (history.length > steps + 1) history.splice(steps + 1, 1);
+    error = notice;
+    return state();
   }
 
   /** The active field found nothing in this item, and the pick looks like the same thing elsewhere in it. */

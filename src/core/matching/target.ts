@@ -58,6 +58,32 @@ export function resolvePick(picked: Element): { el: Element; kind: FieldKind } |
   return { error: 'empty' };
 }
 
+/**
+ * The link that picked text belongs to: the link around it, or the one link
+ * that makes up all of its text, as in <h3><a>Title</a></h3>.
+ */
+export function linkOfText(el: Element): Element | null {
+  const around = el.closest('a[href]');
+  if (around) return linkAddress(around) ? around : null;
+  const inside = el.querySelectorAll('a[href]');
+  if (inside.length !== 1) return null;
+  const a = inside[0]!;
+  return linkAddress(a) && visibleText(a) === visibleText(el) ? a : null;
+}
+
+/**
+ * A click on link text can mean the text, the address or both, so the user is
+ * asked. Not when the place is already one of the `picked` values: that click
+ * only confirms it.
+ */
+export function offersLinkChoice(target: Element, picked: readonly Element[] = []): boolean {
+  const resolved = resolvePick(target);
+  if ('error' in resolved || resolved.kind !== 'text') return false;
+  const { el } = resolved;
+  if (!linkOfText(el)) return false;
+  return !picked.some((v) => v === el || ((v.contains(el) || el.contains(v)) && visibleText(v) === visibleText(el)));
+}
+
 const COMPANIONS: Record<FieldKind, FieldKind[]> = {
   text: ['link', 'image', 'email'],
   link: ['image'],

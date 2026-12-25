@@ -19,6 +19,19 @@ export const EMPTY_LIMITS: LimitDraft = {
   delayMax: String(DEFAULT_DELAY.maxMs / 1000),
 };
 
+/** The boxes filled from saved limits, as `readLimits` would read them back. */
+export function draftOf(limits: RunLimits, delay: DelayRange): LimitDraft {
+  const box = (n?: number) => (n === undefined ? '' : String(n));
+  return {
+    pages: box(limits.maxPages),
+    rows: box(limits.maxRows),
+    from: box(limits.fromPage),
+    to: box(limits.toPage),
+    delayMin: String(delay.minMs / 1000),
+    delayMax: String(delay.maxMs / 1000),
+  };
+}
+
 export type LimitErrors = Partial<Record<keyof LimitDraft, string>>;
 
 export function readLimits(d: LimitDraft): {

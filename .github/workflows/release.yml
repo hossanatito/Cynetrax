@@ -1,0 +1,88 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    name: Package and publish
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+
+      - name: Check the tag against package.json
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          if [ "$TAG" != "v$VERSION" ]; then
+            echo "::error::Tag $TAG does not match package.json version $VERSION. Set \"version\": \"${TAG#v}\" in package.json, commit, and tag that commit."
+            exit 1
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - run: npm run zip
+
+      - name: Have Mozilla sign the Firefox build (unlisted)
+        id: sign
+        env:
+          AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+          AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+        run: |
+          if [ -z "$AMO_JWT_ISSUER" ] || [ -z "$AMO_JWT_SECRET" ]; then
+            echo "::warning::AMO_JWT_ISSUER and AMO_JWT_SECRET are not set, so the Firefox build is not signed. Release Firefox will only load it as a temporary add-on."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          npx --yes web-ext@10 sign \
+            --channel=unlisted \
+            --source-dir .output/firefox-mv3 \
+            --upload-source-code ".output/cynetrax-$VERSION-sources.zip" \
+            --artifacts-dir signed \
+            --api-key "$AMO_JWT_ISSUER" \
+            --api-secret "$AMO_JWT_SECRET" \
+            --approval-timeout 900000
+          XPI=$(ls signed/*.xpi | head -n 1)
+          if [ -z "$XPI" ]; then
+            echo "::error::Mozilla returned no signed file."
+            exit 1
+          fi
+          mv "$XPI" ".output/cynetrax-$VERSION-firefox.xpi"
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Write release notes and updates.json
+        run: node .github/scripts/release-files.mjs "$VERSION" "${{ steps.sign.outputs.signed }}"
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SIGNED: ${{ steps.sign.outputs.signed }}
+        run: |
+          FILES=(".output/cynetrax-$VERSION-chrome.zip")
+          if [ "$SIGNED" = "true" ]; then
+            FILES+=(".output/cynetrax-$VERSION-firefox.xpi" "release/updates.json")
+          else
+            FILES+=(".output/cynetrax-$VERSION-firefox.zip")
+          fi
+          # Not a pre-release: Firefox finds updates.json through releases/latest, which skips those.
+          gh release create "$TAG" "${FILES[@]}" \
+            --title "Cynetrax $VERSION" \
+            --notes-file release/NOTES.md \
+            --verify-tag \
+            --latest

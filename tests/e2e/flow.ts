@@ -1,7 +1,8 @@
 /** The user's path through the panel, in test form. */
 import { type TestBrowser, until } from './browsers';
 
-export type Pick = [selector: string, n?: number];
+/** `want` answers the question a click on link text asks: 1 text, 2 link address, 3 both. */
+export type Pick = [selector: string, n?: number, want?: 1 | 2 | 3];
 
 export interface Run {
   status: string;
@@ -103,13 +104,33 @@ export class Flow {
   async pick(picks: Pick[], frame?: string): Promise<void> {
     await this.tap('start-picking');
     await this.has('cancel-picking');
-    for (const [selector, n = 0] of picks) {
+    for (const [selector, n = 0, want = 1] of picks) {
       const before = (await this.fieldIds()).length;
       await this.b.page.click(selector, n, frame);
+      await this.answer(want, frame, before);
       await until(`a column for ${selector}`, async () => (await this.fieldIds()).length > before, 5000).catch(async (e) => {
         throw new Error(`${e.message}\nThe panel shows: ${await this.b.panel.eval<string>('return document.body.innerText.slice(0, 1200)')}`);
       });
     }
+  }
+
+  /** Whether the page asks what to collect from a link, in the page or in the frame. */
+  asking(frame?: string): Promise<boolean> {
+    return this.b.page.eval(
+      `const doc = arg ? document.querySelector(arg)?.contentDocument : document;
+       return !!doc?.querySelector('cynetrax-overlay[data-asking]');`,
+      frame ?? null,
+    );
+  }
+
+  /** After a click: answers the link question if one comes, before the column does. */
+  async answer(want: 1 | 2 | 3, frame: string | undefined, before: number): Promise<void> {
+    const asked = await until(
+      'the click to be taken',
+      async () => ((await this.asking(frame)) ? 'asked' : (await this.fieldIds()).length > before ? 'picked' : null),
+      5000,
+    ).catch(() => null);
+    if (asked === 'asked') await this.b.page.key(String(want), frame);
   }
 
   async companion(index: number, kind: 'link' | 'image' | 'email'): Promise<void> {

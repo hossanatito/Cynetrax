@@ -13,10 +13,11 @@
 | Limits | `limit-pages`, `limit-rows`, `range-from`, `range-to`, `delay-min`, `delay-max` (seconds), `limit-error`, `start-run` |
 | Run | `row-count` ("40 rows"; the bare number is in `data-count`), `phase`, `pages` (chart of rows per page, from the second page on once a run has ended), `page-count`, `duplicate-count`, `row-limit`, `pause`, `stop` |
 | Paused | `paused`, `pause-reason`, `resume`, `finish` (end without resuming), `continue-anyway` and `pick-again` (far fewer items than last time) |
-| Result | `stop-reason`, `duplicates-toggle` (only when there are duplicates), `export-xlsx`, `export-csv`, `copy`, `export-status`, `recipe-name`, `save-recipe`, `recipe-status`, `new-run` |
+| Result | `stop-reason`, `duplicates-toggle` (only when there are duplicates), `export-xlsx`, `export-csv`, `copy`, `export-status`, `recipe-name`, `save-recipe`, `recipe-status`, `new-run`; `export-name` (file name box, only where the browser has no save dialog) |
 | Table | `sheet`, `column-name-<column>`, `column-type-<column>` (`auto`, `text`, `number`, `date`), `column-menu-<column>` then `column-left-<column>`, `column-right-<column>`, `column-delete-<column>`; `column-restore-<column>` |
 | Recipes | `recipe-list`, `recipe-<recipe id>`, `recipe-run-<recipe id>`, `recipe-menu-<recipe id>` then `recipe-run-here`, `recipe-rename`, `recipe-export`, `recipe-delete`; `recipe-new-name`, `import-recipe`, `recipe-file` (the file input), `import-error`, `recipes-status`, `no-recipes` |
-| History | `history-list`, `run-<run id>`, `run-status` (only when running or paused), `run-open-<run id>`, `run-show` (the run going on), `run-resume-<run id>`, `run-menu-<run id>` then `run-delete`; `no-history` |
+| Recipe setup | `recipe-setup`, `recipe-setup-back`, the Limits ids, `setup-columns`, `setup-column-<column>`, `setup-name-<column>`, `setup-up-<column>`, `setup-down-<column>`, `setup-remove-<column>`, `setup-restore-<column>`, `recipe-remember`, `recipe-start` |
+| History | `history-list`, `clear-history` (then `confirm-delete` or `cancel-delete`), `run-<run id>`, `run-status` (only when running or paused), `run-open-<run id>`, `run-show` (the run going on), `run-resume-<run id>`, `run-menu-<run id>` then `run-delete`; `no-history` |
 
 Notes for tests
 
@@ -24,4 +25,7 @@ Notes for tests
 - Column and field names are saved on Enter or when the box is left.
 - During a run the table shows the newest 300 rows.
 - `limit-pages`, the range and the delay are not shown when `next-none` is chosen.
+- `recipe-run-<recipe id>` opens Recipe setup; the run starts with `recipe-start`.
+- A click on link text while picking opens a box of choices in the page (`cynetrax-overlay` gets `data-asking`). Keys 1, 2 and 3 answer: text, link address, both.
+- Chrome exports open the save dialog; the e2e harness hides it, so exports download as in Firefox.
 - Reach items that share an id across places through the open tab: Extract stays in the page, hidden, under the other tabs.

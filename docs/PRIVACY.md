@@ -8,3 +8,5 @@ Cynetrax collects no data. It has no accounts, no analytics and no servers, and 
 - **Site access:** your browser asks for each site. You can take access away at any time in the panel's site menu or in your browser's extension settings. Cynetrax cannot see your browsing history.
 
 You are responsible for the personal data you collect with it, such as names and email addresses. Follow each site's terms and your local privacy law.
+
+Questions about this policy: support@cynosurictechlabs.net.

@@ -212,6 +212,13 @@ export function createMemoryStore(seed: { runs?: RunRecord[]; rows?: StoredRow[]
       runs.delete(id);
       rows.delete(id);
     },
+    async clearRuns(keep = []) {
+      for (const id of [...runs.keys()]) {
+        if (keep.includes(id)) continue;
+        runs.delete(id);
+        rows.delete(id);
+      }
+    },
     async saveRecipe(r) {
       recipes.set(r.id, structuredClone(r));
     },

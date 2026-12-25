@@ -85,6 +85,23 @@ describe('runs', () => {
     expect(await store.getRows('a')).toHaveLength(3);
   });
 
+  it('clears every run and its rows, keeping the ones named and every recipe', async () => {
+    for (const [i, id] of ['a', 'b', 'c'].entries()) {
+      await store.createRun(makeRun(id, i));
+      await store.savePage(makeRun(id, i), makeRows(id, 0, 3));
+    }
+    const recipe = recipeFromRun(makeRun('a'), 'Kept');
+    await store.saveRecipe(recipe);
+    await store.clearRuns(['b']);
+    expect((await store.listRuns()).map((r) => r.id)).toEqual(['b']);
+    expect(await store.getRows('a')).toEqual([]);
+    expect(await store.getRows('b')).toHaveLength(3);
+    await store.clearRuns();
+    expect(await store.listRuns()).toEqual([]);
+    expect(await store.getRows('b')).toEqual([]);
+    expect((await store.listRecipes()).map((r) => r.id)).toEqual([recipe.id]);
+  });
+
   it('reads back 50,000 rows', async () => {
     await store.createRun(makeRun('big'));
     await store.savePage(makeRun('big'), makeRows('big', 0, 50_000));

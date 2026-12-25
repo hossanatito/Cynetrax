@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createPickSession, findItems, readItems } from '@/core/matching';
+import { createPickSession, findItems, offersLinkChoice, readItems } from '@/core/matching';
 import {
   $, BOOKS_1, BOOKS_2, column, COUNTRIES, HOCKEY_1, HOCKEY_2, page, QUOTES_1, QUOTES_2, quote, quotesPage, table,
 } from './matching-pages';
@@ -51,6 +51,54 @@ describe('Quotes to Scrape', () => {
     for (const selector of pattern!.item.selectors) {
       expect(findItems(doc, { ...pattern!, item: { selectors: [selector], exclude: [] } }), selector).toHaveLength(5);
     }
+  });
+});
+
+describe('link text: text, address or both', () => {
+  it('asks only for link text that is not picked yet', () => {
+    const doc = page(QUOTES_1, 'https://quotes.toscrape.com/');
+    expect(offersLinkChoice($(doc, '.quote a.tag'))).toBe(true);
+    expect(offersLinkChoice($(doc, 'span.text'))).toBe(false);
+    const s = createPickSession(doc);
+    s.pick($(doc, '.quote a.tag'));
+    const picked = s.matches().values.map((v) => v.el);
+    expect(offersLinkChoice($(doc, '.quote a.tag', 1), picked)).toBe(false);
+    expect(offersLinkChoice($(doc, '.quote span > a'), picked)).toBe(true);
+  });
+
+  it('treats a heading made of one link as the link', () => {
+    const doc = page(BOOKS_1, 'https://books.toscrape.com/');
+    expect(offersLinkChoice($(doc, '.product_pod h3'))).toBe(true);
+    const state = createPickSession(doc).pick($(doc, '.product_pod h3'), 'link');
+    expect(state.fields.map((f) => f.kind)).toEqual(['link']);
+    expect(table(doc, state.pattern)[0]![state.fields[0]!.name]![0]).toMatch(/^https:\/\/books\.toscrape\.com\/.+index\.html$/);
+  });
+
+  it('collects the address alone', () => {
+    const doc = page(QUOTES_1, 'https://quotes.toscrape.com/');
+    const state = createPickSession(doc).pick($(doc, '.quote span > a'), 'link');
+    expect(state.fields.map((f) => f.kind)).toEqual(['link']);
+    expect(table(doc, state.pattern)[0]).toEqual({ [state.fields[0]!.name]: ['https://quotes.toscrape.com/author/Albert-Einstein'] });
+  });
+
+  it('collects both as two columns, undone in one step', () => {
+    const doc = page(QUOTES_1, 'https://quotes.toscrape.com/');
+    const s = createPickSession(doc);
+    s.pick($(doc, 'span.text'));
+    const state = s.pick($(doc, '.quote span > a'), 'both');
+    expect(state.error).toBeUndefined();
+    expect(state.fields.map((f) => [f.name, f.kind])).toEqual([
+      ['Text', 'text'], ['Text 2', 'text'], ['Text 2 link', 'link'],
+    ]);
+    expect(table(doc, state.pattern)[0]!['Text 2 link']).toEqual(['https://quotes.toscrape.com/author/Albert-Einstein']);
+    expect(s.undo().fields.map((f) => f.name)).toEqual(['Text']);
+  });
+
+  it('collects both from the first pick', () => {
+    const doc = page(QUOTES_1, 'https://quotes.toscrape.com/');
+    const state = createPickSession(doc).pick($(doc, '.quote span > a'), 'both');
+    expect(state.itemCount).toBe(5);
+    expect(state.fields.map((f) => f.kind)).toEqual(['text', 'link']);
   });
 });
 

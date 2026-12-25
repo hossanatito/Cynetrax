@@ -38,6 +38,8 @@ jobs:
             .output/*-firefox.zip
           retention-days: 14
           if-no-files-found: error
+          # WXT writes to .output/, which upload-artifact skips as hidden by default.
+          include-hidden-files: true
 
   e2e:
     name: End-to-end (${{ matrix.browser }})

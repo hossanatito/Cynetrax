@@ -81,9 +81,15 @@ async function launchChrome(): Promise<TestBrowser> {
     headless: true,
     viewport: { width: 1200, height: 800 },
     acceptDownloads: true,
-    args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`],
+    // Newer Chrome builds ignore --load-extension, so the extension is installed
+    // through the DevTools protocol, which this switch allows.
+    args: ['--enable-unsafe-extension-debugging'],
+    ignoreDefaultArgs: ['--disable-extensions'],
   });
-  const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
+  const browserSession = await context.browser()!.newBrowserCDPSession();
+  const started = context.waitForEvent('serviceworker', (w) => w.url().startsWith('chrome-extension://'));
+  await browserSession.send('Extensions.loadUnpacked', { path: ext });
+  const worker = context.serviceWorkers().find((w) => w.url().startsWith('chrome-extension://')) ?? (await started);
   const id = new URL(worker.url()).host;
   let target = context.pages()[0] ?? (await context.newPage());
   const panel = await context.newPage();

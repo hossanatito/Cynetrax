@@ -8,3 +8,7 @@ playwright-report/
 .DS_Store
 release/
 signed/
+.taste-skill/
+site/.taste-skill/
+site/shots/
+site/.cloudflare/

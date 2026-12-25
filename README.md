@@ -1,88 +1,123 @@
-<img src="assets/icon/icon.svg" alt="" width="72">
+<p align="center">
+  <img src="assets/icon/icon.svg" alt="Cynetrax logo" width="72">
+</p>
 
-# Cynetrax
+<h1 align="center">Cynetrax</h1>
 
-[![CI](https://github.com/hossanatito/cynetrax/actions/workflows/ci.yml/badge.svg)](https://github.com/hossanatito/cynetrax/actions/workflows/ci.yml)
+<p align="center">
+  <strong>Turn any web page list into a clean Excel or CSV spreadsheet.</strong><br>
+  Free, open-source browser extension for Chrome, Microsoft Edge and Firefox on Windows.
+</p>
 
-A Chrome and Firefox extension that turns one or two selected items on a web page into a clean CSV or Excel file, across as many pages as you allow. Everything runs in the browser: no accounts, no servers, no monthly cost.
+<p align="center">
+  <a href="https://cynetrax.appsdyno.com">Website</a> ·
+  <a href="https://github.com/hossanatito/cynetrax/releases/latest">Download Latest Release</a> ·
+  <a href="docs/HELP.md">Usage Guide</a> ·
+  <a href="https://cynetrax.appsdyno.com/privacy.html">Privacy Policy</a>
+</p>
 
-- [How to use it](docs/HELP.md)
-- [Privacy](docs/PRIVACY.md)
-- Support: support@cynosurictechlabs.net
-- [Logo, icons and store pictures](assets/README.md)
-- [Product requirements](docs/PRD.md)
-- [Build phases and module map](docs/PHASES.md)
+<p align="center">
+  <a href="https://github.com/hossanatito/cynetrax/actions/workflows/ci.yml"><img src="https://github.com/hossanatito/cynetrax/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-007a4d.svg" alt="MIT License"></a>
+</p>
 
-## Install
+---
 
-Cynetrax is not in the Chrome Web Store or on addons.mozilla.org. Download it from the [latest release](https://github.com/hossanatito/cynetrax/releases/latest).
+Click one item in a list on any web page, and Cynetrax finds every similar item across as many pages as you allow, then exports a ready-to-use Excel (`.xlsx`) or CSV spreadsheet.
 
-- **Chrome, Edge or another Chromium browser, version 116 or later:**
-  1. Unzip `cynetrax-<version>-chrome.zip` into a folder you will keep. The browser loads Cynetrax from there.
-  2. Open `chrome://extensions` (or `edge://extensions`) and turn on **Developer mode**.
-  3. Choose **Load unpacked** and select the folder.
-  - To update, unzip the new version over the same folder and press the reload button on the Cynetrax card. Chromium browsers only update extensions from their stores by themselves.
-- **Firefox 140 or later:** open `cynetrax-<version>-firefox.xpi` from the release page and choose **Add**. The file is signed by Mozilla, so it stays installed. New versions install by themselves.
+Everything runs inside your browser on your own computer: **no accounts, no remote servers, no tracking, and nothing to pay.**
 
-### From source
+<p align="center">
+  <img src="site/public/assets/screenshots/pick.webp" alt="Cynetrax matching repeated items on a web page" width="840">
+</p>
 
-```
+## Download & Install (Windows)
+
+Download the latest build from the **[GitHub Releases page](https://github.com/hossanatito/cynetrax/releases/latest)**.
+
+### Chrome or Microsoft Edge (version 116 or later)
+1. Download **`cynetrax-<version>-chrome.zip`** from the [latest release](https://github.com/hossanatito/cynetrax/releases/latest) and unzip it into a folder you will keep.
+2. Open **`chrome://extensions`** (or **`edge://extensions`**) and turn on **Developer mode** in the top-right corner.
+3. Click **Load unpacked** and select the unzipped folder.
+
+> **Updating:** Unzip the new release over the same folder, then click the reload icon on the Cynetrax card.
+
+### Firefox (version 140 or later)
+1. Open the [latest release](https://github.com/hossanatito/cynetrax/releases/latest) in Firefox and click **`cynetrax-<version>-firefox.xpi`**.
+2. Click **Add** when Firefox prompts you.
+3. The file is signed by Mozilla, so it stays installed permanently and updates automatically.
+
+## How to Use
+
+1. **Open any page with a list** (products, listings, tables, directories) and click the Cynetrax icon in your browser toolbar.
+2. **Allow access for that site** when prompted, then click **Start picking** and click one item such as a title. Click extra fields (price, author, date) to add columns.
+3. **Check the next page.** Cynetrax automatically detects Next buttons, page numbers, Load more controls, and endless scrolling.
+4. **Run and export.** Watch rows collect page by page, pause or resume anytime, and export to **Excel (`.xlsx`)**, **CSV**, or your **clipboard**. You can also save a **Recipe** to repeat the same extraction in one click.
+
+See the full **[Usage Guide](docs/HELP.md)** for tips, shortcuts, and limits.
+
+## Privacy
+
+Cynetrax collects **zero data**:
+- No accounts, no analytics, and no remote servers.
+- Only reads pages on sites where you explicitly click **Allow access to this site**.
+- Extracted rows, history, and recipes stay stored locally inside your browser until you delete them.
+
+Read the full **[Privacy Policy](docs/PRIVACY.md)** (also published at [cynetrax.appsdyno.com/privacy](https://cynetrax.appsdyno.com/privacy)).
+
+## Support
+
+Need help or have a question? Email **support@cynosurictechlabs.net** or open an issue on GitHub.
+
+---
+
+<details>
+<summary><strong>For Developers (Build from Source, Tests &amp; Releasing)</strong></summary>
+
+### Build from source
+
+```bash
 npm install
 npm run build
 ```
 
-- **Chrome:** load `.output/chrome-mv3` with **Load unpacked**, as above.
-- **Firefox:** open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on** and select `.output/firefox-mv3/manifest.json`. A temporary add-on goes away when Firefox closes.
+- **Chrome / Edge:** Load `.output/chrome-mv3` via **Load unpacked** in `chrome://extensions`.
+- **Firefox:** Open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on**, and select `.output/firefox-mv3/manifest.json`.
 
-## Releasing
+### Common commands
 
-Every push to `main` and every pull request runs [CI](.github/workflows/ci.yml): types, unit tests, both builds, and the end-to-end tests in Chromium and Firefox. The built zips are attached to each run for 14 days.
-
-To publish a version:
-
-1. Set `version` in `package.json` (for example `0.2.0`) and commit. Each version must be higher than the last one Mozilla signed.
-2. Tag that commit and push the tag: `git tag v0.2.0 && git push origin v0.2.0`.
-
-The [release workflow](.github/workflows/release.yml) runs CI again, then:
-
-- builds both browsers;
-- has Mozilla sign the Firefox build as an unlisted add-on (it is not published on addons.mozilla.org);
-- publishes a GitHub Release with the Chrome zip, the signed Firefox `.xpi`, the `updates.json` Firefox checks for new versions, and install steps.
-
-One-time setup for signing:
-
-1. Sign in at [addons.mozilla.org](https://addons.mozilla.org/developers/) and open **Tools → Manage API Keys**.
-2. In this repository, open **Settings → Secrets and variables → Actions** and add the two values as `AMO_JWT_ISSUER` and `AMO_JWT_SECRET`.
-
-Without these secrets the release still goes out, with an unsigned Firefox zip that only loads as a temporary add-on.
-
-The Firefox add-on id is `cynetrax@hossanatito.github.io`, set in `wxt.config.ts`. Mozilla ties every signed version to it, so it must never change.
-
-## Develop
-
-| Command | What it does |
+| Command | Purpose |
 | --- | --- |
-| `npm run dev`, `npm run dev:firefox` | Browser with the extension, reloading on change |
-| `npm run ui` | The panel alone, with a made-up page behind it |
-| `npm test` | Unit tests |
-| `npm run test:e2e` | Builds, then runs every test site in real Chrome and Firefox (about 4 minutes) |
-| `npm run test:live` | The PRD's public test sites, compared row by row with the sites themselves |
-| `npm run fixtures` | The local test sites on port 4310 |
-| `npm run typecheck` | Types |
+| `npm run dev` / `npm run dev:firefox` | Run extension in browser with live reload |
+| `npm run ui` | Run the side panel UI standalone against a mock page |
+| `npm test` | Run unit tests |
+| `npm run test:e2e` | Build and run end-to-end tests in Chromium and Firefox |
+| `npm run test:live` | Test against public fixture sites |
+| `npm run typecheck` | Run TypeScript type checking |
 
-The end-to-end tests need Playwright's Chromium (`npx playwright install chromium`), Firefox and geckodriver. Set `FIREFOX_BIN` and `GECKODRIVER_BIN` if they are not in the usual place. If Playwright's Chromium cannot be downloaded, set `CHROME_BIN` to another Chromium-based browser, such as Edge. To run one browser: `npx vitest run -c vitest.e2e.config.ts chrome`.
-
-## How it is put together
+### Project structure
 
 | Folder | Role |
 | --- | --- |
-| `src/shared` | Data types and the interfaces between modules |
-| `src/core/matching` | From picked elements to a pattern, and from a pattern to rows |
-| `src/core/pagination` | Finding the next page, moving on, and knowing when the last page is reached |
-| `src/core/runner` | The run: limits, delays, pause, resume |
-| `src/core/output` | Numbers and dates, duplicates, CSV, Excel, clipboard |
-| `src/storage` | Rows, runs and recipes in IndexedDB; recipe files |
-| `src/bridge` | Messages to the page, outlines, picking, tabs, site access |
-| `src/ui` | The side panel |
-| `src/entrypoints` | `background` opens the panel, `page` runs inside the web page, `sidepanel` is the panel |
-| `tests/fixtures` | Local copies of the PRD's test sites |
+| `src/core/matching` | Turns picked elements into repeating item patterns and rows |
+| `src/core/pagination` | Detects and advances Next buttons, page links, Load more, and scroll |
+| `src/core/runner` | Manages limits, delays, pause, and resume |
+| `src/core/output` | Formats numbers/dates, deduplicates rows, exports CSV, Excel, and clipboard |
+| `src/storage` | Local IndexedDB storage for runs, rows, and shareable recipes |
+| `src/bridge` | Page messaging, selection overlays, picker, and per-site permissions |
+| `src/ui` | Extension side panel interface |
+| `site/` | Static landing page and Cloudflare Workers configuration |
+
+### Releasing
+
+1. Update `version` in `package.json` and commit.
+2. Push a matching tag: `git tag v0.2.0 && git push origin v0.2.0`.
+3. The [release workflow](.github/workflows/release.yml) runs CI, signs the Firefox build via Mozilla AMO (when `AMO_JWT_ISSUER` and `AMO_JWT_SECRET` are set), and publishes the GitHub Release.
+
+More technical docs: [Product Requirements](docs/PRD.md) · [Build Phases](docs/PHASES.md) · [Brand Assets](assets/README.md)
+
+</details>
+
+## License
+
+Released under the **[MIT License](LICENSE)**.

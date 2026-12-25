@@ -1,0 +1,7 @@
+{
+  "name": "cynetrax",
+  "private": true,
+  "scripts": {
+    "deploy": "npx --yes cf deploy ./public"
+  }
+}

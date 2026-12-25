@@ -29,6 +29,8 @@ export interface TestBrowser {
     click(selector: string, n?: number, frame?: string): Promise<void>;
     /** Real mouse drag over the text of the nth match, from/to as shares of its width. */
     drag(selector: string, n: number, from: number, to: number): Promise<void>;
+    /** Real key press, sent to the focused element of the page or of a frame in it. */
+    key(key: string, frame?: string): Promise<void>;
     close(): Promise<void>;
   };
   panel: Side;
@@ -52,8 +54,15 @@ function testBuild(name: BrowserName): string {
   const file = join(dir, 'manifest.json');
   const manifest = JSON.parse(readFileSync(file, 'utf8'));
   manifest.host_permissions = HOSTS;
+  // Tests never look for a newer release.
+  delete manifest.browser_specific_settings?.gecko?.update_url;
   writeFileSync(file, JSON.stringify(manifest));
   return dir;
+}
+
+/** The add-on id Firefox knows the test build by. */
+function geckoId(dir: string): string {
+  return JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8')).browser_specific_settings.gecko.id;
 }
 
 export function launch(name: BrowserName): Promise<TestBrowser> {
@@ -67,7 +76,8 @@ async function launchChrome(): Promise<TestBrowser> {
   const profile = mkdtempSync(join(tmpdir(), 'cynetrax-profile-'));
   const downloads = mkdtempSync(join(tmpdir(), 'cynetrax-dl-'));
   const context = await chromium.launchPersistentContext(profile, {
-    channel: 'chromium',
+    // CHROME_BIN: a local Chromium-based browser, when Playwright's own cannot be downloaded.
+    ...(process.env.CHROME_BIN ? { executablePath: process.env.CHROME_BIN } : { channel: 'chromium' }),
     headless: true,
     viewport: { width: 1200, height: 800 },
     acceptDownloads: true,
@@ -78,6 +88,8 @@ async function launchChrome(): Promise<TestBrowser> {
   let target = context.pages()[0] ?? (await context.newPage());
   const panel = await context.newPage();
   panel.on('download', (d) => void d.saveAs(join(downloads, d.suggestedFilename())));
+  // The system save dialog cannot be clicked, so exports take the download path, as in Firefox.
+  await panel.addInitScript(() => Object.defineProperty(window, 'showSaveFilePicker', { value: undefined, configurable: true }));
   panel.on('pageerror', (e) => console.error('panel error:', e.message));
 
   async function attach(url: string) {
@@ -122,6 +134,7 @@ async function launchChrome(): Promise<TestBrowser> {
         await target.mouse.move(b.x + b.width * to, b.y + b.height / 2, { steps: 6 });
         await target.mouse.up();
       },
+      key: (key) => target.keyboard.press(key),
       close: () => target.close(),
     },
     panel: {
@@ -146,7 +159,7 @@ async function launchFirefox(): Promise<TestBrowser> {
   const uuid = crypto.randomUUID();
   const options = new firefox.Options()
     .addArguments('-headless', '--width=1200', '--height=900')
-    .setPreference('extensions.webextensions.uuids', JSON.stringify({ 'cynetrax@cynetrax.local': uuid }))
+    .setPreference('extensions.webextensions.uuids', JSON.stringify({ [geckoId(ext)]: uuid }))
     .setPreference('browser.download.folderList', 2)
     .setPreference('browser.download.dir', downloads)
     .setPreference('browser.download.useDownloadDir', true);
@@ -232,6 +245,15 @@ async function launchFirefox(): Promise<TestBrowser> {
               .move({ origin: el, x: at(to) })
               .release()
               .perform();
+          },
+        ),
+      key: (key, frame) =>
+        within(
+          () => target,
+          async () => {
+            if (frame) await driver.switchTo().frame(await driver.findElement(By.css(frame)));
+            await driver.actions().sendKeys(key).perform();
+            if (frame) await driver.switchTo().defaultContent();
           },
         ),
       close: () => within(() => target, () => driver.close()),

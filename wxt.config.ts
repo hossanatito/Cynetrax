@@ -16,7 +16,10 @@ export default defineConfig({
       ? {
           browser_specific_settings: {
             gecko: {
-              id: 'cynetrax@cynetrax.local',
+              // Permanent once Mozilla has signed a version under it.
+            id: 'cynetrax@hossanatito.github.io',
+            // Firefox checks here for new versions; the release workflow attaches the file.
+            update_url: 'https://github.com/hossanatito/cynetrax/releases/latest/download/updates.json',
               strict_min_version: '140.0',
               data_collection_permissions: { required: ['none'] },
             },

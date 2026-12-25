@@ -1072,3 +1072,23 @@ button.list-main:focus-visible {
     transition: none !important;
   }
 }
+
+/* ------------------------------------------------------ recipe setup -- */
+.setup-remember {
+  padding: 13px;
+}
+.file-name {
+  display: grid;
+  gap: 4px;
+}
+.file-name label {
+  font-weight: 600;
+}
+.file-name input {
+  min-width: 0;
+  height: 36px;
+  padding: 4px 10px;
+  border: 1px solid var(--edge);
+  border-radius: 9px;
+  background: var(--card);
+}

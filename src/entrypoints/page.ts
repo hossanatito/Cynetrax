@@ -1,6 +1,6 @@
 /** The script inside the web page. Injected again after every full page load. */
 import { browser } from 'wxt/browser';
-import { createPickSession, findItems, readItems } from '@/core/matching';
+import { createPickSession, findItems, offersLinkChoice, readItems } from '@/core/matching';
 import {
   ListTracker,
   addressOfPage,
@@ -13,7 +13,7 @@ import {
   resolveControl,
   waitForItems,
 } from '@/core/pagination';
-import type { PickMode, PickSession, PickState } from '@/shared/contracts';
+import type { PickMode, PickSession, PickState, PickWant } from '@/shared/contracts';
 import type { ExtractionPattern, NextSpec } from '@/shared/types';
 import { Overlay, type OutlineKind } from '@/bridge/overlay';
 import { Picker } from '@/bridge/picker';
@@ -42,10 +42,15 @@ function main(): void {
   const instance = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
   const frameUrl = window === window.top ? undefined : location.origin + location.pathname;
   const overlay = new Overlay();
-  const picker = new Picker(overlay, onPick, () => {
-    picker.stop();
-    emit({ cynetrax: 'event', name: 'escape', data: null });
-  });
+  const picker = new Picker(
+    overlay,
+    onPick,
+    () => {
+      picker.stop();
+      emit({ cynetrax: 'event', name: 'escape', data: null });
+    },
+    (el) => mode === 'pick' && offersLinkChoice(el, session?.matches().values.map((v) => v.el) ?? []),
+  );
   let session: PickSession | null = null;
   let mode: PickMode = 'pick';
   let shownNext: NextSpec | null = null;
@@ -81,7 +86,7 @@ function main(): void {
     return withFrame(state);
   }
 
-  function onPick(el: Element): void {
+  function onPick(el: Element, want?: PickWant): void {
     if (mode === 'next') {
       const items = session?.matches().items ?? [];
       const found = describeControl(el, document, items);
@@ -94,7 +99,7 @@ function main(): void {
       return;
     }
     const s = getSession();
-    const state = mode === 'remove' ? s.remove(el) : mode === 'add' ? s.add(el) : s.pick(el);
+    const state = mode === 'remove' ? s.remove(el) : mode === 'add' ? s.add(el) : s.pick(el, want);
     emit({ cynetrax: 'event', name: 'pick', data: changed(state) });
   }
 

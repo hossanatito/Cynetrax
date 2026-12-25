@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  # A newer push to a pull request replaces the older run; every run on main and on tags finishes.
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    name: Types, unit tests and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run zip
+      - name: Keep the built extension
+        uses: actions/upload-artifact@v7
+        with:
+          name: cynetrax-${{ github.sha }}
+          path: |
+            .output/*-chrome.zip
+            .output/*-firefox.zip
+          retention-days: 14
+          if-no-files-found: error
+
+  e2e:
+    name: End-to-end (${{ matrix.browser }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chrome, firefox]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Install Playwright's Chromium
+        if: matrix.browser == 'chrome'
+        run: npx playwright install --with-deps chromium
+      - name: Use the runner's Firefox and geckodriver
+        if: matrix.browser == 'firefox'
+        run: |
+          firefox --version
+          echo "GECKODRIVER_BIN=$GECKOWEBDRIVER/geckodriver" >> "$GITHUB_ENV"
+      - run: npx vitest run -c vitest.e2e.config.ts ${{ matrix.browser }}

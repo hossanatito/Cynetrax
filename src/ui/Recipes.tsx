@@ -3,7 +3,7 @@ import { recipeFileName, recipeFromFile, recipeToFile } from '@/storage';
 import type { ActiveSite } from '@/shared/contracts';
 import type { Recipe } from '@/shared/types';
 import type { Store } from './App';
-import { download } from './files';
+import { saveFile } from './files';
 import { count, limitsText, nextName, sameAddress, when } from './format';
 import { Button, ConfirmDelete, Icon, MenuButton, NameInput, Notice, PlaceBar } from './parts';
 
@@ -167,8 +167,15 @@ export function Recipes({
                               label: 'Export as a file',
                               testid: 'recipe-export',
                               onSelect: () => {
-                                download(recipeFileName(r), recipeToFile(r), 'application/json');
-                                setSaid(`Exported ${recipeFileName(r)}`);
+                                setSaid('');
+                                setError('');
+                                saveFile(recipeFileName(r), () => recipeToFile(r), 'application/json', 'json').then(
+                                  (name) => name && setSaid(`Saved ${name}`),
+                                  (e: unknown) => {
+                                    console.error(e);
+                                    setError('The recipe file could not be saved. Try again.');
+                                  },
+                                );
                               },
                             },
                             {

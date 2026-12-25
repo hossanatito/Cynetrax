@@ -7,6 +7,7 @@ import { originPatternOf } from './format';
 import { History } from './History';
 import { Icon, Notice } from './parts';
 import { Recipes } from './Recipes';
+import { RecipeSetup } from './RecipeSetup';
 import { RunSession, useSession } from './session';
 import './styles.css';
 
@@ -26,6 +27,8 @@ export function App({ bridge, store, runs }: { bridge: Bridge; store: Store; run
   const [site, setSite] = useState<ActiveSite | null>(null);
   const [recipes, setRecipes] = useState<Recipe[] | null>(null);
   const [problem, setProblem] = useState('');
+  /** The recipe about to run, while its settings are checked. */
+  const [preparing, setPreparing] = useState<{ recipe: Recipe; startUrl: string } | null>(null);
   const tabRefs = useRef<Partial<Record<TabId, HTMLButtonElement | null>>>({});
 
   useEffect(() => {
@@ -64,11 +67,33 @@ export function App({ bridge, store, runs }: { bridge: Bridge; store: Store; run
       });
   };
 
+  /** Run on a recipe first shows what can change before it runs. */
   const runRecipe = (recipe: Recipe, startUrl = recipe.startUrl) => {
-    if (view.active) return;
+    setProblem('');
+    setPreparing({ recipe, startUrl });
+    setTab('recipes');
+  };
+
+  const startRecipe = (edited: Recipe, remember: boolean) => {
+    if (view.active || !preparing) return;
+    const { recipe, startUrl } = preparing;
     withAccess(startUrl, async () => {
+      const changed = (['limits', 'delay', 'columns'] as const).some(
+        (key) => JSON.stringify(edited[key]) !== JSON.stringify(recipe[key]),
+      );
+      if (remember && changed) {
+        try {
+          await store.saveRecipe({ ...edited, updatedAt: Date.now() });
+          await loadRecipes();
+        } catch (e) {
+          console.error(e);
+        }
+      }
       await bridge.stopPicking().catch(() => {});
-      if (session.start({ ...configFromRecipe(recipe), startUrl })) setTab('extract');
+      if (session.start({ ...configFromRecipe(edited), startUrl })) {
+        setPreparing(null);
+        setTab('extract');
+      }
     });
   };
 
@@ -108,14 +133,25 @@ export function App({ bridge, store, runs }: { bridge: Bridge; store: Store; run
       </main>
       {tab === 'recipes' && (
         <main id="place-recipes" role="tabpanel" aria-labelledby="tab-recipes">
-          <Recipes
-            store={store}
-            site={site}
-            recipes={recipes}
-            busy={view.active}
-            onRun={runRecipe}
-            onChanged={loadRecipes}
-          />
+          {preparing ? (
+            <RecipeSetup
+              key={`${preparing.recipe.id} ${preparing.startUrl}`}
+              recipe={preparing.recipe}
+              startUrl={preparing.startUrl}
+              busy={view.active}
+              onRun={startRecipe}
+              onCancel={() => setPreparing(null)}
+            />
+          ) : (
+            <Recipes
+              store={store}
+              site={site}
+              recipes={recipes}
+              busy={view.active}
+              onRun={runRecipe}
+              onChanged={loadRecipes}
+            />
+          )}
         </main>
       )}
       {tab === 'history' && (

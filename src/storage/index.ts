@@ -125,6 +125,18 @@ export function openStore(dbName = 'cynetrax'): RunStore & RecipeStore {
       ]);
     },
 
+    async clearRuns(keep = []) {
+      const tx = (await db()).transaction(['runs', 'rows'], 'readwrite');
+      const runs = tx.objectStore('runs');
+      const rows = tx.objectStore('rows');
+      if (!keep.length) {
+        await Promise.all([runs.clear(), rows.clear(), tx.done]);
+        return;
+      }
+      const ids = (await runs.getAllKeys()).filter((id) => !keep.includes(id));
+      await Promise.all([...ids.flatMap((id) => [runs.delete(id), rows.delete(rowsOf(id))]), tx.done]);
+    },
+
     async saveRecipe(recipe) {
       await (await db()).put('recipes', recipe);
     },

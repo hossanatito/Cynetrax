@@ -48,6 +48,9 @@ export interface PickState {
   canUndo: boolean;
 }
 
+/** What a click on link text collects: its text, its address, or both as two columns. */
+export type PickWant = 'text' | 'link' | 'both';
+
 /** Live picking session. Holds DOM nodes, so it stays in the page. */
 export interface PickSession {
   /**
@@ -56,8 +59,9 @@ export interface PickSession {
    * - element inside an already matched item, at a place no field covers: new field;
    * - element at a place a field covers, or outside every matched item: second
    *   example for the matching/active field, and the pattern is refined.
+   * `want` matters only for link text; `both` is one step for undo.
    */
-  pick(el: Element): PickState;
+  pick(el: Element, want?: PickWant): PickState;
   /** R4. Element (or any part of its item) is a wrong match: drop it and those like it. */
   remove(el: Element): PickState;
   /** R4. Element was missed: widen the pattern to include it. */
@@ -149,6 +153,8 @@ export interface RunStore {
   getRows(runId: string): Promise<StoredRow[]>;
   /** Deletes the run and every one of its rows. */
   deleteRun(id: string): Promise<void>;
+  /** Deletes every run and its rows, except the runs named in `keep`, in one transaction. */
+  clearRuns(keep?: readonly string[]): Promise<void>;
 }
 
 export interface RecipeStore {
